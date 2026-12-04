@@ -96,6 +96,10 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 .meDot{position:absolute;left:13px;top:13px;width:18px;height:18px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.5)}
 .mePulse{position:absolute;inset:0;border-radius:50%;background:rgba(26,115,232,.2)}
 .meArrow{position:absolute;inset:0;display:none}
+.meCar{position:absolute;left:2px;top:-20px;width:40px;height:84px;filter:drop-shadow(0 3px 3px rgba(0,0,0,.45))}
+.meCar svg{display:block}
+#recenter{display:none;position:absolute;z-index:1250;left:50%;transform:translateX(-50%);bottom:calc(120px + env(safe-area-inset-bottom));padding:11px 20px;border-radius:24px;background:var(--pri);color:#fff;font-size:15px;font-weight:600;box-shadow:0 3px 12px rgba(0,0,0,.4)}
+@media (prefers-color-scheme:dark){#recenter{color:#202124}}
 .meArrow::before{content:'';position:absolute;left:50%;top:-3px;margin-left:-7px;border:7px solid transparent;border-top:0;border-bottom:13px solid #1a73e8}
 .pin{font-size:32px;line-height:32px;margin-top:-30px;text-shadow:0 2px 3px rgba(0,0,0,.4)}
 .pinS{font-size:24px;line-height:24px;margin-top:-22px;text-shadow:0 1px 3px rgba(0,0,0,.5)}
@@ -139,6 +143,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
   <button class="fab" id="btnLive" aria-label="live">🔴</button>
   <button class="fab" id="btnLayer" aria-label="layers">🛰️</button>
   <button class="fab" id="btnLoc" aria-label="my location">◎</button>
+  <button id="recenter">◎ Recenter</button>
   <button class="fab big" id="btnMic" aria-label="voice">🎤</button>
 </div>
 
@@ -605,14 +610,15 @@ $('btnLayer').onclick=()=>{
   map.removeLayer(TILES[tileMode]);tileMode=nx;TILES[tileMode].addTo(map);LS.set('tiles',tileMode);$('btnLayer').textContent=lyIc(tileMode);try{sayInfo(modeMsg[tileMode],'🛰️',2500)}catch(e){}};
 $('btnLayer').textContent=lyIc(tileMode);
 
-const meIcon=L.divIcon({className:'',html:'<div class="mePulse"></div><div class="meArrow"></div><div class="meDot"></div>',iconSize:[44,44],iconAnchor:[22,22]});
+const meIcon=L.divIcon({className:'',html:'<div class="mePulse"></div><div class="meCar"><svg class="carSvg" viewBox="0 0 40 84" width="40" height="84" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="cb" x1="0" x2="1"><stop offset="0" stop-color="#0b57d0"/><stop offset=".5" stop-color="#4c8df6"/><stop offset="1" stop-color="#0b57d0"/></linearGradient><linearGradient id="cg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fd0ff"/><stop offset="1" stop-color="#1b2a41"/></linearGradient><linearGradient id="cr" x1="0" x2="1"><stop offset="0" stop-color="#2f6fe0"/><stop offset=".5" stop-color="#8ab6ff"/><stop offset="1" stop-color="#2f6fe0"/></linearGradient></defs><ellipse cx="22" cy="46" rx="17" ry="38" fill="rgba(0,0,0,.28)"/><rect x="1" y="14" width="6" height="14" rx="3" fill="#111"/><rect x="33" y="14" width="6" height="14" rx="3" fill="#111"/><rect x="1" y="56" width="6" height="14" rx="3" fill="#111"/><rect x="33" y="56" width="6" height="14" rx="3" fill="#111"/><path d="M8 8 Q20 0 32 8 L35 22 L35 66 L33 76 Q20 82 7 76 L5 66 L5 22 Z" fill="url(#cb)" stroke="#fff" stroke-width="1.4"/><path d="M10 22 Q20 17 30 22 L28 31 L12 31 Z" fill="url(#cg)"/><rect x="10" y="31" width="20" height="30" rx="3" fill="url(#cr)"/><path d="M12 61 L28 61 L30 68 Q20 72 10 68 Z" fill="url(#cg)"/><rect x="2" y="9" width="5" height="3" rx="1.5" fill="#fff6c2"/><rect x="33" y="9" width="5" height="3" rx="1.5" fill="#fff6c2"/><rect x="8" y="76" width="6" height="2.5" rx="1" fill="#ff3b30"/><rect x="26" y="76" width="6" height="2.5" rx="1" fill="#ff3b30"/><text x="20" y="46" transform="rotate(-90 20 46)" text-anchor="middle" dominant-baseline="central" font-family="Arial,Helvetica,sans-serif" font-weight="800" font-size="7.5" letter-spacing=".6" fill="#fff" stroke="#0b3a8a" stroke-width=".35">SHABEE</text></svg></div>',iconSize:[44,44],iconAnchor:[22,22]});
 const me=L.marker([0,0],{icon:meIcon,interactive:false,zIndexOffset:1000});
 function setMe(lat,lon,hd){
   if(!map.hasLayer(me))me.addTo(map);
   me.setLatLng([lat,lon]);
   const el=me.getElement();if(!el)return;
-  const ar=el.querySelector('.meArrow');
-  if(hd==null||isNaN(hd))ar.style.display='none';else{ar.style.display='block';ar.style.transform=`rotate(${hd}deg)`}
+  if(hd!=null&&!isNaN(hd))me._hd=hd;
+  const c=el.querySelector('.meCar'),z=map.getZoom(),sc=z>=17?1:z>=15?.8:z>=13?.6:.45;
+  if(c){c.style.transformOrigin='50% 50%';c.style.transform=`scale(${sc}) rotate(${me._hd||0}deg)`}
 }
 const pins=L.layerGroup().addTo(map);
 let destMarker=null;
@@ -1405,7 +1411,7 @@ $('repHaz').onclick=()=>{if(addReport('hazard'))say(SP().reported(T[spokenLang()
 
 
 /* ====================== LIVE: traffic, satellite, shared reports, location share ====================== */
-const APP_VERSION='v2.2 · 04 Dec 2026 · build 15';
+const APP_VERSION='v2.3 · 04 Dec 2026 · build 16';
 $('verTag').textContent=APP_VERSION;
 async function forceUpdate(){try{const rs=await navigator.serviceWorker.getRegistrations();for(const x of rs)await x.unregister();const ks=await caches.keys();for(const k of ks)await caches.delete(k)}catch(e){}location.href=location.pathname+'?u='+Date.now()}
 const NTFY='https://ntfy.sh/';
@@ -2352,6 +2358,12 @@ $('btnLoc').onclick=async()=>{
   if(p){setMe(p.lat,p.lon,nav?heading:null);map.setView([p.lat,p.lon],Math.max(map.getZoom(),nav?17:15))}else sayInfo(SP().noGps,'⚠️');
 };
 map.on('dragstart',()=>{follow=false});
+map.on('zoomend',()=>{try{if(cur)setMe(cur.lat,cur.lon,null)}catch(e){}});
+$('recenter').textContent='◎ '+X(['റീസെൻറ്റർ','Recenter','إعادة التمركز']);
+$('recenter').onclick=()=>{$('btnLoc').onclick();$('recenter').style.display='none'};
+setInterval(()=>{const r=$('recenter');if(!r)return;let sh=false;
+  if(cur&&!follow){sh=nav?true:!map.getBounds().contains([cur.lat,cur.lon])}
+  const v=sh?'block':'none';if(r.style.display!==v){r.style.display=v;if(sh)r.textContent='◎ '+X(['റീസെൻറ്റർ','Recenter','إعادة التمركز'])}},800);
 function renderChips(){
   $('chips').innerHTML=CHIPS.map(c=>`<button class="chip" data-c="${c}">${CATS[c].ic} ${U().cats[c]}</button>`).join('');
   $('chips').insertAdjacentHTML('afterbegin',XCH.map(c=>`<button class="chip xc" data-x="${c.id}">${c.ic} ${c.l[lang==='en'?1:lang==='ar'?2:0]}</button>`).join(''));
