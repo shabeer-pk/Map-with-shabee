@@ -582,12 +582,18 @@ const TILES={
   sat:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles © Esri'}),
   s2:L.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg',{maxNativeZoom:14,maxZoom:19,attribution:'EOxCloudless - cloudless.eox.at (Contains modified Copernicus Sentinel data 2024)'})
 };
-const MODES=['map','sat','s2'],MICON={map:'🛰️',sat:'🛰️²',s2:'🗺️'};
-let tileMode=MODES.includes(LS.get('tiles'))?LS.get('tiles'):'map';
+const ttBase=()=>{const k=LS.get('ttkey');return k?L.tileLayer('https://api.tomtom.com/map/1/tile/basic/main/{z}/{x}/{y}.png?key='+encodeURIComponent(k),{maxZoom:20,attribution:'© TomTom'}):null};
+TILES.tt=ttBase()||L.layerGroup();
+const MODES=['map','sat','s2','tt'];
+let tileMode=MODES.includes(LS.get('tiles'))?LS.get('tiles'):'map';if(tileMode==='tt'&&!LS.get('ttkey'))tileMode='map';
 TILES[tileMode].addTo(map);
-const modeMsg={map:'🗺️ മാപ്പ്',sat:'🛰️ Esri സാറ്റലൈറ്റ് (വ്യക്തം, പഴയതാകാം)',s2:'🛰️ Sentinel-2 – 2024 (ഏറ്റവും പുതിയ സൗജന്യം, 10 മീ. വ്യക്തത)'};
-$('btnLayer').onclick=()=>{map.removeLayer(TILES[tileMode]);tileMode=MODES[(MODES.indexOf(tileMode)+1)%3];TILES[tileMode].addTo(map);LS.set('tiles',tileMode);$('btnLayer').textContent=tileMode==='map'?'🛰️':tileMode==='sat'?'🛰️²':'🗺️';try{sayInfo(modeMsg[tileMode],'🛰️',2500)}catch(e){}};
-$('btnLayer').textContent=tileMode==='map'?'🛰️':tileMode==='sat'?'🛰️²':'🗺️';
+const modeMsg={tt:'🗺️ TomTom മാപ്പ് (പുതിയ കെട്ടിടങ്ങൾ/സ്ഥലങ്ങൾ)',map:'🗺️ മാപ്പ്',sat:'🛰️ Esri സാറ്റലൈറ്റ് (വ്യക്തം, പഴയതാകാം)',s2:'🛰️ Sentinel-2 – 2024 (ഏറ്റവും പുതിയ സൗജന്യം, 10 മീ. വ്യക്തത)'};
+const lyIc=m=>({map:'🛰️',sat:'🛰️²',s2:'🛰️³',tt:'🗺️'}[m]);
+$('btnLayer').onclick=()=>{
+  let nx=MODES[(MODES.indexOf(tileMode)+1)%4];
+  if(nx==='tt'){let k=LS.get('ttkey');if(!k){k=prompt('പുതിയ കെട്ടിടങ്ങളുള്ള TomTom മാപ്പിന് സൗജന്യ key പേസ്റ്റ് ചെയ്യൂ (developer.tomtom.com → Keys). വേണ്ടെങ്കിൽ Cancel');if(k){LS.set('ttkey',k.trim());TILES.tt=ttBase()}}if(!LS.get('ttkey'))nx='map';else if(!TILES.tt.setUrl)TILES.tt=ttBase()}
+  map.removeLayer(TILES[tileMode]);tileMode=nx;TILES[tileMode].addTo(map);LS.set('tiles',tileMode);$('btnLayer').textContent=lyIc(tileMode);try{sayInfo(modeMsg[tileMode],'🛰️',2500)}catch(e){}};
+$('btnLayer').textContent=lyIc(tileMode);
 
 const meIcon=L.divIcon({className:'',html:'<div class="mePulse"></div><div class="meArrow"></div><div class="meDot"></div>',iconSize:[44,44],iconAnchor:[22,22]});
 const me=L.marker([0,0],{icon:meIcon,interactive:false,zIndexOffset:1000});
