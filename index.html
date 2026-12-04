@@ -1479,7 +1479,7 @@ $('repAcc').onclick=()=>{if(addReport('accident'))say(SP().reported(T[spokenLang
 
 
 /* ====================== LIVE: traffic, satellite, shared reports, location share ====================== */
-const APP_VERSION='v2.8 · 04 Dec 2026 · build 21';
+const APP_VERSION='v3.0 · 04 Dec 2026 · build 23';
 $('verTag').textContent=APP_VERSION;$('verTag').style.pointerEvents='auto';$('verTag').onclick=()=>openGuide();
 async function forceUpdate(){try{const rs=await navigator.serviceWorker.getRegistrations();for(const x of rs)await x.unregister();const ks=await caches.keys();for(const k of ks)await caches.delete(k)}catch(e){}location.href=location.pathname+'?u='+Date.now()}
 const NTFY='https://ntfy.sh/';
@@ -1720,13 +1720,16 @@ function showTrips(){
   const p=$('livePanel');
   const tot=a.reduce((x,y)=>x+y.km,0),mins=a.reduce((x,y)=>x+y.min,0);
   p.innerHTML=`<h3>🚗 ${X(['എൻ്റെ യാത്രകൾ','My trips','رحلاتي'])}</h3>`+
-   (a.length?`<div class="lr"><b>${X(['ആകെ','Total','المجموع'])}: ${tot.toFixed(1)} km · ${Math.floor(mins/60)}h ${mins%60}m<small>${a.length} ${X(['യാത്രകൾ','trips','رحلات'])}</small></b></div>`+a.slice(-10).reverse().map(t=>`<div class="lr"><b>${esc(t.to||'—')}<small>${new Date(t.t).toLocaleString([],{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}</small></b><span>${t.sc?'⭐'+t.sc+' · ':''}${t.km} km · ${t.min} min</span>${t.pts?`<button class="lb" data-img="${a.indexOf(t)}">🖼️</button><button class="lb" data-vid="${a.indexOf(t)}">🎬</button>`:''}</div>`).join('')
+   (a.length?`<div class="lr"><b>${X(['ആകെ','Total','المجموع'])}: ${tot.toFixed(1)} km · ${Math.floor(mins/60)}h ${mins%60}m<small>${a.length} ${X(['യാത്രകൾ','trips','رحلات'])}</small></b></div>`+a.slice(-10).reverse().map(t=>`<div class="lr"><b>${esc(t.to||'—')}<small>${new Date(t.t).toLocaleString([],{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}</small></b><span>${t.sc?'⭐'+t.sc+' · ':''}${t.km} km · ${t.min} min</span>${t.pts?`<button class="lb" data-img="${a.indexOf(t)}">🖼️</button><button class="lb" data-vid="${a.indexOf(t)}">🎬</button><button class="lb" data-map="${a.indexOf(t)}">🗺️</button><button class="lb" data-gpx="${a.indexOf(t)}">📁</button>`:''}</div>`).join('')
    :`<div class="lr"><b>${X(['റെക്കോർഡ് ചെയ്ത യാത്രകളില്ല. ⏺ "റെക്കോർഡ്" ചിപ്പ് അല്ലെങ്കിൽ നാവിഗേഷൻ ബാറിലെ ⏺ അമർത്തിയാൽ യാത്ര ഇവിടെ സേവ് ആകും.','No recorded trips. Use the ⏺ "Record" chip or ⏺ in the navigation bar to save a trip here.','لا توجد رحلات بعد'])}</b></div>`)+
-   `<div class="lr"><button class="lb" id="trClr">🗑️ ${X(['മായ്ക്കുക','Clear','مسح'])}</button><b></b><button class="lb" id="trX">✕</button></div>`;
+   `<div class="lr"><button class="lb" id="trAll">📁 GPX</button><button class="lb" id="trClr">🗑️ ${X(['മായ്ക്കുക','Clear','مسح'])}</button><b></b><button class="lb" id="trX">✕</button></div>`;
   p.style.display='block';
   $('trX').onclick=()=>{p.style.display='none'};
   p.querySelectorAll('[data-img]').forEach(b=>b.onclick=()=>shareTripImage(+b.dataset.img));
   p.querySelectorAll('[data-vid]').forEach(b=>b.onclick=()=>tripVideo(+b.dataset.vid));
+  p.querySelectorAll('[data-map]').forEach(b=>b.onclick=()=>showTripOnMap(+b.dataset.map));
+  p.querySelectorAll('[data-gpx]').forEach(b=>b.onclick=()=>exportGpx(+b.dataset.gpx));
+  if($('trAll'))$('trAll').onclick=()=>exportGpx(-1);
   $('trClr').onclick=()=>{LS.set('trips','[]');showTrips()};
 }
 
@@ -1998,10 +2001,10 @@ function ctlParse(alts){
   if(hasRe(a,/ഫാമിലി|കുടുംബ.*ലൊക്കേഷൻ|family (group|location)|مجموعة العائلة/))return{a:'family'};
   if(hasRe(a,/(ഇന്ധനം|fuel|وقود).*\d|\d.*(km|കിലോമീറ്റർ|കി\.?മീ).*(ഇന്ധനം|fuel)/)&&num)return{a:'fuel',v:num};
   if(hasRe(a,/നാവിഗേഷൻ തുടങ്ങ|start (navigation|driving|the trip)|ابدأ الملاحة/)&&routes.length)return{a:'startNav'};
-  if(hasRe(a,/ഇന്ധനം (കുറവ്|തീരാറായി)|പെട്രോൾ (കുറവ്|തീരാറായി|തീർന്നു)|low (on )?(fuel|gas|petrol)|running out of (fuel|gas|petrol)|الوقود قليل|بنزين قليل/))return{a:'lowFuel'};
+  if(hasRe(a,/ഇന്ധനം (കുറവ|തീരാറായി|തീരാറാ)|പെട്രോൾ (കുറവ|തീരാറായി|തീരാറാ|തീർന്നു)|low (on )?(fuel|gas|petrol)|running out of (fuel|gas|petrol)|الوقود قليل|بنزين قليل/))return{a:'lowFuel'};
   if(hasRe(a,/റെക്കോർഡ് (നിർത്ത|മതി)|stop recording|أوقف التسجيل/))return{a:'rec',v:false};
   if(hasRe(a,/റെക്കോർഡ് (ചെയ്യൂ|ചെയ്യ്|തുടങ്ങ)|start recording|record (this |the )?(trip|drive|route)|سجل الرحلة/))return{a:'rec',v:true};
-  if(hasRe(a,/ഫീച്ചർ|ഫീച്ചേഴ്സ്|ആപ്പ് ഗൈഡ്|എന്തൊക്കെ ചെയ്യാം|what can you do|app guide|features list|show features|الدليل|المميزات/))return{a:'help'};
+  if(hasRe(a,/ഫീച്ചർ|ഫീച്ചറ|ഫീച്ചേഴ്സ്|ആപ്പ് ഗൈഡ്|എന്തൊക്കെ ചെയ്യാം|what can you do|app guide|features list|show features|الدليل|المميزات/))return{a:'help'};
   if(hasRe(a,/\bsos\b|സഹായം വേണം|അപകടം പറ്റി|help me|emergency|النجدة|طوارئ/))return{a:'sos'};
   if(hasRe(a,/സ്റ്റോപ്പ് ചേർക്ക|ഇടയ്ക്ക്.*(കയറണം|പോകണം)|add (a )?stop|stop (at|by)|\bvia\b|أضف محطة/)&&dest){const q=(alts[0]||'').replace(/സ്റ്റോപ്പ് ചേർക്കൂ?|ഇടയ്ക്ക്|കയറണം|പോകണം|add (a )?stop( at| in)?|stop (at|by)|\bvia\b|أضف محطة/gi,' ').trim();return{a:'addStop',q}}
   const tm=parseTime(a.join(' '));
@@ -2561,7 +2564,7 @@ async function wxWatch(){
       const w=wxWarn(r.weather_code[k],r.precipitation_probability[k]||0,r.wind_gusts_10m[k],r.visibility[k],Math.round(r.temperature_2m[k]));
       if(!w.length)continue;
       const key=w[0].slice(0,2);if(my.wxSeen[key])continue;my.wxSeen[key]=1;
-      const km=Math.max(1,Math.round((pt.frac*rt.dist-my.s)/1000)),txt=w[0].replace(/[^\p{L}\p{N}\s.,–\-()]/gu,'').trim();
+      const km=Math.max(1,Math.round((pt.frac*rt.dist-my.s)/1000)),txt=w[0].replace(/[^\p{L}\p{M}\p{N}\s.,–\-()]/gu,'').replace(/️/g,'').trim();
       const m=X(['ഏകദേശം '+km+' കിലോമീറ്റർ മുന്നിൽ: '+txt+'. വേഗം കുറച്ച് ശ്രദ്ധിക്കൂ.','About '+km+' km ahead: '+txt+'. Slow down and take care.','بعد حوالي '+km+' كم: '+txt]);
       sayInfo(w[0],'🌦️',9000);say(m);break;
     }
@@ -2756,6 +2759,47 @@ function recPanel(){
 (function(){const b=document.createElement('button');b.id='recBadge';b.style.cssText='display:none;position:absolute;z-index:1240;right:12px;top:calc(76px + env(safe-area-inset-top));background:#d93025;color:#fff;border-radius:16px;padding:4px 10px;font-size:13px;font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.4)';b.onclick=recPanel;document.body.appendChild(b);
   setInterval(()=>{const on=FREC.on||!!(nav&&nav.rec);b.style.display=on?'block':'none';if(on)b.textContent='⏺ REC'+(FREC.on?' '+FREC.km.toFixed(1)+' km':'')},2000)})();
 GUIDE[6].i.push(['⏺','യാത്ര റെക്കോർഡ് ചെയ്യൽ','Recording trips','യാത്രകൾ സ്വയം റെക്കോർഡ് ആകില്ല. നാവിഗേഷൻ ബാറിലെ ⏺ അമർത്തുക, അല്ലെങ്കിൽ "റെക്കോർഡ്" ചിപ്പിൽ ▶️ തുടങ്ങൂ (നാവിഗേഷൻ ഇല്ലാതെയും). "റെക്കോർഡ് ചെയ്യൂ" / "റെക്കോർഡ് നിർത്തൂ" എന്ന് പറഞ്ഞും ചെയ്യാം. സ്വയം റെക്കോർഡ് ചെയ്യണമെങ്കിൽ ആ പാനലിൽ ഓട്ടോ ഓൺ ചെയ്യാം.','Trips are not recorded automatically. Tap ⏺ in the navigation bar, or start from the "Record" chip (works without navigation). You can also say "start recording" / "stop recording". Turn on Automatic in that panel if you want every trip saved.']);
+
+
+/* ====================== v2.9: view recorded trip on map, GPX export ====================== */
+(function(){const st=document.createElement('style');st.textContent='#livePanel .lr button[data-img],#livePanel .lr button[data-vid],#livePanel .lr button[data-map],#livePanel .lr button[data-gpx]{padding:6px 9px;font-size:16px}#livePanel .lr:has(button[data-img]){flex-wrap:wrap}#tripClose{display:none;position:absolute;z-index:1250;left:50%;transform:translateX(-50%);bottom:calc(70px + env(safe-area-inset-bottom));padding:10px 18px;border-radius:22px;background:var(--card);color:var(--fg);font-size:14px;font-weight:600;box-shadow:var(--shadow)}';document.head.appendChild(st)})();
+const tripLayer=L.layerGroup().addTo(map);
+(function(){const b=document.createElement('button');b.id='tripClose';b.onclick=()=>{tripLayer.clearLayers();b.style.display='none'};document.body.appendChild(b)})();
+function showTripOnMap(i){
+  let a=[];try{a=JSON.parse(LS.get('trips')||'[]')}catch(e){}
+  const t=a[i];if(!t||!t.pts||t.pts.length<2)return;
+  $('livePanel').style.display='none';tripLayer.clearLayers();
+  L.polyline(t.pts,{color:'#fff',weight:10,opacity:.9,lineCap:'round',interactive:false}).addTo(tripLayer);
+  L.polyline(t.pts,{color:'#e8710a',weight:5,opacity:.95,lineCap:'round',interactive:false}).addTo(tripLayer);
+  L.marker(t.pts[0],{icon:pinIcon('🟢',true),interactive:false}).addTo(tripLayer);
+  L.marker(t.pts[t.pts.length-1],{icon:pinIcon('🏁',true),interactive:false}).addTo(tripLayer);
+  follow=false;map.fitBounds(L.latLngBounds(t.pts),{paddingTopLeft:[30,110],paddingBottomRight:[30,150]});
+  const c=$('tripClose');c.textContent='✕ '+X(['വഴി മറയ്ക്കൂ','Hide route','إخفاء المسار'])+' · '+t.km+' km';c.style.display='block';
+  sayInfo('🗺️ '+(t.to||'')+' · '+new Date(t.t).toLocaleDateString(),'🗺️',4000);
+}
+function gpxOf(list){
+  const x=v=>String(v).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
+  let o='<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Map with Shabee" xmlns="http://www.topografix.com/GPX/1/1">\n';
+  list.forEach(t=>{
+    if(!t.pts||t.pts.length<2)return;
+    const n=t.pts.length,d0=new Date(t.t).toISOString().slice(0,16).replace('T',' ');
+    o+=`<trk><name>${x((t.to||'Trip')+' '+d0)}</name><desc>${x(t.km+' km, '+t.min+' min'+(t.sc!=null?', score '+t.sc:''))}</desc><trkseg>\n`;
+    t.pts.forEach((p,i)=>{o+=`<trkpt lat="${p[0]}" lon="${p[1]}"><time>${new Date(t.t+(n>1?i/(n-1):0)*t.min*60000).toISOString()}</time></trkpt>\n`});
+    o+='</trkseg></trk>\n';
+  });
+  return o+'</gpx>\n';
+}
+async function exportGpx(i){
+  let a=[];try{a=JSON.parse(LS.get('trips')||'[]')}catch(e){}
+  const list=i<0?a:[a[i]].filter(Boolean);
+  if(!list.some(t=>t.pts&&t.pts.length>1)){sayInfo(X(['എക്സ്പോർട്ട് ചെയ്യാൻ യാത്രകളില്ല','No trips to export','لا رحلات']),'⚠️',3000);return}
+  const blob=new Blob([gpxOf(list)],{type:'application/gpx+xml'}),name=i<0?'shabee-trips.gpx':'shabee-trip-'+new Date(list[0].t).toISOString().slice(0,10)+'.gpx';
+  const file=new File([blob],name,{type:'application/gpx+xml'});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'GPX'});return}}catch(e){if(e&&e.name==='AbortError')return}
+  const u=URL.createObjectURL(blob),a2=document.createElement('a');a2.href=u;a2.download=name;document.body.appendChild(a2);a2.click();a2.remove();
+  sayInfo('📁 '+name,'📁',3500);
+}
+GUIDE[6].i.push(['🗺️','യാത്ര മാപ്പിൽ കാണൽ / GPX','View on map / GPX','"യാത്രകൾ" ലിസ്റ്റിൽ 🗺️ അമർത്തിയാൽ ആ വഴി മാപ്പിൽ വരച്ചു കാണിക്കും (ചുവടെ "വഴി മറയ്ക്കൂ" ബട്ടൺ). 📁 അമർത്തിയാൽ GPX ഫയൽ കിട്ടും; Google Earth, Strava തുടങ്ങിയവയിൽ തുറക്കാം, ബാക്കപ്പ് ആയും സൂക്ഷിക്കാം. ലിസ്റ്റിന് താഴെയുള്ള "📁 GPX" എല്ലാ യാത്രകളും ഒറ്റ ഫയലാക്കും.','Tap 🗺️ in the Trips list to draw that route on the map (use the "Hide route" button at the bottom to remove it). 📁 gives a GPX file that opens in Google Earth, Strava etc. and works as a backup. The "📁 GPX" button under the list exports all trips in one file.']);
 
 /* ====================== search box & suggestions ====================== */
 let sgT=null,sgSeq=0;
