@@ -13,6 +13,10 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--bg:#fff;--fg:#202124;--mut:#5f6368;--line:#e8eaed;--card:#fff;--pri:#1a73e8;--grn:#188038;--shadow:0 2px 10px rgba(60,64,67,.35)}
+html[data-theme=dark]{--bg:#202124;--fg:#e8eaed;--mut:#9aa0a6;--line:#3c4043;--card:#303134;--pri:#8ab4f8;--grn:#81c995;--shadow:0 2px 12px rgba(0,0,0,.7)}
+html[data-theme=light]{--bg:#fff;--fg:#202124;--mut:#5f6368;--line:#e8eaed;--card:#fff;--pri:#1a73e8;--grn:#188038;--shadow:0 2px 10px rgba(60,64,67,.35)}
+html[data-theme=dark] .fab.big,html[data-theme=dark] .pri,html[data-theme=dark] #recenter{color:#202124}
+html[data-theme=light] .fab.big,html[data-theme=light] .pri,html[data-theme=light] #recenter{color:#fff}
 @media (prefers-color-scheme:dark){:root{--bg:#202124;--fg:#e8eaed;--mut:#9aa0a6;--line:#3c4043;--card:#303134;--pri:#8ab4f8;--grn:#81c995;--shadow:0 2px 12px rgba(0,0,0,.7)}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,-apple-system,"Noto Sans Malayalam","Noto Sans Arabic",Roboto,sans-serif;color:var(--fg);background:var(--bg)}
@@ -156,7 +160,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 
 <div id="navBar">
   <div id="navOpts">
-    <button class="opt" id="optAgent"></button><button class="opt" id="optCams"></button><button class="opt" id="optTips"></button><button class="opt" id="optPray"></button><button class="opt" id="repPolice"></button><button class="opt" id="repHaz"></button>
+    <button class="opt" id="optAgent"></button><button class="opt" id="optCams"></button><button class="opt" id="optTips"></button><button class="opt" id="optPray"></button><button class="opt" id="repPolice"></button><button class="opt" id="repHaz"></button><button class="opt" id="repRw"></button><button class="opt" id="repAcc"></button>
   </div>
   <div class="row">
     <div class="c"><b id="nbRem"></b><small id="nbSub"></small></div>
@@ -179,7 +183,7 @@ let lang=LS.get('lang');if(!['ml','en','ar'].includes(lang))lang='ml';
 const T={
 ml:{
  ui:{ph:'ഇവിടെ തിരയൂ',start:'തുടങ്ങുക',demo:'ഡെമോ',fast:'ഏറ്റവും വേഗം',short:'ദൂരം കുറവ്',min:'മിനിറ്റ്',hr:'മണിക്കൂർ',km:'കി.മീ',m:'മീ',then:'പിന്നെ',heard:'കേട്ടത്',listening:'കേൾക്കുന്നു… പറയൂ',searching:'തിരയുന്നു…',routing:'റൂട്ട് നോക്കുന്നു…',hint:'🎤 അമർത്തി സ്ഥലം പറയൂ',noSR:'ഈ ബ്രൗസറിൽ വോയിസ് ഇല്ല. Chrome ഉപയോഗിക്കൂ, അല്ലെങ്കിൽ ടൈപ്പ് ചെയ്യൂ.',micDenied:'മൈക്ക് അനുമതി കിട്ടിയില്ല.',noMl:'ഈ ഫോണിൽ മലയാളം voice ഇല്ല; മറുപടി ഇംഗ്ലീഷിൽ പറയും.',other:'മറ്റു ഫലങ്ങൾ',near:'അടുത്തുള്ളവ',noNear:'അടുത്ത് ഒന്നും കണ്ടില്ല.',via:'വഴി',
-  cats:{fuel:'പെട്രോൾ',food:'ഭക്ഷണം',hospital:'ആശുപത്രി',pharmacy:'ഫാർമസി',mall:'മാൾ',mosque:'മസ്ജിദ്',atm:'എടിഎം',hotel:'ഹോട്ടൽ',market:'സൂപ്പർമാർക്കറ്റ്',airport:'എയർപോർട്ട്'}},
+  cats:{parking:'പാർക്കിംഗ്',fuel:'പെട്രോൾ',food:'ഭക്ഷണം',hospital:'ആശുപത്രി',pharmacy:'ഫാർമസി',mall:'മാൾ',mosque:'മസ്ജിദ്',atm:'എടിഎം',hotel:'ഹോട്ടൽ',market:'സൂപ്പർമാർക്കറ്റ്',airport:'എയർപോർട്ട്'}},
  p:{
   ord:['ഒന്നാമത്തെ','രണ്ടാമത്തെ','മൂന്നാമത്തെ'],
   d:m=>m<1000?`${Math.max(10,Math.round(m/10)*10)} മീറ്റർ`:`${m<10000?(m/1000).toFixed(1):Math.round(m/1000)} കിലോമീറ്റർ`,
@@ -202,7 +206,7 @@ ml:{
 },
 en:{
  ui:{ph:'Search here',start:'Start',demo:'Demo',fast:'Fastest',short:'Shortest',min:'min',hr:'hr',km:'km',m:'m',then:'Then',heard:'Heard',listening:'Listening… speak now',searching:'Searching…',routing:'Finding routes…',hint:'🎤 Tap and say a place',noSR:'Voice input is not supported here. Use Chrome, or type.',micDenied:'Microphone permission denied.',noMl:'',other:'Other results',near:'Nearby',noNear:'Nothing found nearby.',via:'via',
-  cats:{fuel:'Petrol',food:'Food',hospital:'Hospital',pharmacy:'Pharmacy',mall:'Mall',mosque:'Mosque',atm:'ATM',hotel:'Hotel',market:'Supermarket',airport:'Airport'}},
+  cats:{parking:'Parking',fuel:'Petrol',food:'Food',hospital:'Hospital',pharmacy:'Pharmacy',mall:'Mall',mosque:'Mosque',atm:'ATM',hotel:'Hotel',market:'Supermarket',airport:'Airport'}},
  p:{
   ord:['first','second','third'],
   d:m=>m<1000?`${Math.max(10,Math.round(m/10)*10)} meters`:`${m<10000?(m/1000).toFixed(1):Math.round(m/1000)} kilometers`,
@@ -225,7 +229,7 @@ en:{
 },
 ar:{
  ui:{ph:'ابحث هنا',start:'ابدأ',demo:'تجربة',fast:'الأسرع',short:'الأقصر',min:'د',hr:'س',km:'كم',m:'م',then:'ثم',heard:'سمعت',listening:'أستمع… تحدث الآن',searching:'جارٍ البحث…',routing:'جارٍ حساب الطرق…',hint:'🎤 اضغط وقل اسم المكان',noSR:'الإدخال الصوتي غير مدعوم. استخدم Chrome أو اكتب.',micDenied:'تم رفض إذن الميكروفون.',noMl:'',other:'نتائج أخرى',near:'القريبة',noNear:'لا شيء قريب.',via:'عبر',
-  cats:{fuel:'بنزين',food:'طعام',hospital:'مستشفى',pharmacy:'صيدلية',mall:'مول',mosque:'مسجد',atm:'صراف',hotel:'فندق',market:'سوبرماركت',airport:'مطار'}},
+  cats:{parking:'مواقف',fuel:'بنزين',food:'طعام',hospital:'مستشفى',pharmacy:'صيدلية',mall:'مول',mosque:'مسجد',atm:'صراف',hotel:'فندق',market:'سوبرماركت',airport:'مطار'}},
  p:{
   ord:['الأول','الثاني','الثالث'],
   d:m=>m<1000?`${Math.max(10,Math.round(m/10)*10)} متر`:`${m<10000?(m/1000).toFixed(1):Math.round(m/1000)} كيلومتر`,
@@ -248,7 +252,7 @@ ar:{
 }};
 const U=()=>T[lang].ui;
 const T2={
-ml:{ui:{agent:'ഏജൻ്റ്',cams:'ക്യാമറ',tips:'ടിപ്സ്',rep:{police:'പോലീസ്',camera:'ക്യാമറ',hazard:'തടസ്സം'},cats:{park:'പാർക്ക്',rest:'ടോയ്‌ലറ്റ്',repair:'വർക്ക്ഷോപ്പ്'}},
+ml:{ui:{agent:'ഏജൻ്റ്',cams:'ക്യാമറ',tips:'ടിപ്സ്',rep:{police:'പോലീസ്',camera:'ക്യാമറ',hazard:'തടസ്സം',roadwork:'റോഡ് പണി',accident:'അപകടം'},cats:{park:'പാർക്ക്',rest:'ടോയ്‌ലറ്റ്',repair:'വർക്ക്ഷോപ്പ്'}},
  p:{
   camAhead:(d,l)=>`${d} മുന്നിൽ സാഹിർ സ്പീഡ് ക്യാമറ${l?`, വേഗപരിധി ${l}`:''}.`,
   camNear:l=>`സ്പീഡ് ക്യാമറ അടുത്താണ്${l?`, വേഗപരിധി ${l}`:''}.`,
@@ -279,7 +283,7 @@ ml:{ui:{agent:'ഏജൻ്റ്',cams:'ക്യാമറ',tips:'ടിപ്�
   camCount:n=>`${n} ക്യാമറ`,
   camsOnRoute:n=>`ഈ വഴിയിൽ ${n} ക്യാമറ അല്ലെങ്കിൽ ചെക്ക് പോയിൻ്റ് എൻ്റെ ഡാറ്റയിൽ ഉണ്ട്.`,
   unk:'മനസ്സിലായില്ല.'}},
-en:{ui:{agent:'Agent',cams:'Cameras',tips:'Tips',rep:{police:'Police',camera:'Camera',hazard:'Hazard'},cats:{park:'Park',rest:'Toilets',repair:'Workshop'}},
+en:{ui:{agent:'Agent',cams:'Cameras',tips:'Tips',rep:{police:'Police',camera:'Camera',hazard:'Hazard',roadwork:'Road works',accident:'Accident'},cats:{park:'Park',rest:'Toilets',repair:'Workshop'}},
  p:{
   camAhead:(d,l)=>`Saher speed camera ${d} ahead${l?`, limit ${l}`:''}.`,
   camNear:l=>`Speed camera close${l?`, limit ${l}`:''}.`,
@@ -310,7 +314,7 @@ en:{ui:{agent:'Agent',cams:'Cameras',tips:'Tips',rep:{police:'Police',camera:'Ca
   camCount:n=>`${n} cameras`,
   camsOnRoute:n=>`There are ${n} cameras or checkpoints on this route in my data.`,
   unk:'Sorry, I did not understand.'}},
-ar:{ui:{agent:'المساعد',cams:'الكاميرات',tips:'نصائح',rep:{police:'شرطة',camera:'كاميرا',hazard:'عائق'},cats:{park:'حديقة',rest:'دورات مياه',repair:'ورشة'}},
+ar:{ui:{agent:'المساعد',cams:'الكاميرات',tips:'نصائح',rep:{police:'شرطة',camera:'كاميرا',hazard:'عائق',roadwork:'أشغال',accident:'حادث'},cats:{park:'حديقة',rest:'دورات مياه',repair:'ورشة'}},
  p:{
   camAhead:(d,l)=>`كاميرا ساهر بعد ${d}${l?`، الحد ${l}`:''}.`,
   camNear:l=>`كاميرا سرعة قريبة${l?`، الحد ${l}`:''}.`,
@@ -412,6 +416,7 @@ function parseChoice(alts,n){
 /* ====================== place understanding ====================== */
 /* nearby categories */
 const CATS={
+ parking:{ic:'🅿️',f:'["amenity"="parking"]["access"!~"private|customers"]',r:700},
  fuel:{ic:'⛽',f:'["amenity"="fuel"]',r:4000},
  food:{ic:'🍽️',f:'["amenity"~"^(restaurant|fast_food|cafe)$"]',r:2500},
  hospital:{ic:'🏥',f:'["amenity"~"^(hospital|clinic)$"]',r:6000},
@@ -423,8 +428,9 @@ const CATS={
  market:{ic:'🛒',f:'["shop"="supermarket"]',r:4000},
  airport:{ic:'✈️',f:'["aeroway"="aerodrome"]',r:60000}
 };
-const CHIPS=['fuel','food','hospital','pharmacy','mall','mosque','atm','hotel'];
+const CHIPS=['fuel','food','hospital','pharmacy','mall','mosque','atm','hotel','parking'];
 const CATRE={
+ parking:/പാർക്കിംഗ്\s?(ഏരിയ|സ്ഥലം|കണ്ടെത്ത)|car park|parking (lot|spot|area|place)|find parking|\bparking\b.*(near|nearby|അടുത്ത)|مواقف|موقف سيارات/i,
  hotel:/\bhotels?\b|\bstay\b|താമസ|ലോഡ്ജ്|فندق/i,
  fuel:/പെട്രോൾ|പമ്പ്|പമ്പ|ഫ്യൂവൽ|\bfuel\b|petrol|gas station|بنزين|وقود/i,
  hospital:/ആശുപത്രി|ഹോസ്പിറ്റൽ|ക്ലിനിക്|hospital|clinic|مستشفى|مستوصف/i,
@@ -593,7 +599,7 @@ const fmtT=s=>{const m=Math.max(1,Math.round(s/60));if(m<60)return `${m} ${U().m
 const map=L.map('map',{zoomControl:false,attributionControl:true}).setView([21.5433,39.1728],11);
 const dark=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches;
 const TILES={
-  map:L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,className:dark?'darkTiles':'',attribution:'© OpenStreetMap contributors'}),
+  map:L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,className:'',attribution:'© OpenStreetMap contributors'}),
   sat:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles © Esri'}),
   s2:L.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg',{maxNativeZoom:14,maxZoom:19,attribution:'EOxCloudless - cloudless.eox.at (Contains modified Copernicus Sentinel data 2024)'})
 };
@@ -602,6 +608,11 @@ TILES.tt=ttBase()||L.layerGroup();
 const MODES=['map','sat','s2','tt'];
 let tileMode=MODES.includes(LS.get('tiles'))?LS.get('tiles'):'map';if(tileMode==='tt'&&!LS.get('ttkey'))tileMode='map';
 TILES[tileMode].addTo(map);
+function themeIsDark(){const m=LS.get('theme')||'auto';if(m==='dark')return true;if(m==='light')return false;
+  const d=new Date(),h=d.getHours()+d.getMinutes()/60;return h>=18||h<5.5}
+function applyTheme(){const dk=themeIsDark();document.documentElement.dataset.theme=dk?'dark':'light';
+  try{const el=TILES.map.getContainer&&TILES.map.getContainer();if(el)el.classList.toggle('darkTiles',dk)}catch(e){}}
+TILES.map.on('add',applyTheme);applyTheme();setInterval(applyTheme,300000);
 const modeMsg={tt:'🗺️ TomTom മാപ്പ് (പുതിയ കെട്ടിടങ്ങൾ/സ്ഥലങ്ങൾ)',map:'🗺️ മാപ്പ്',sat:'🛰️ Esri സാറ്റലൈറ്റ് (വ്യക്തം, പഴയതാകാം)',s2:'🛰️ Sentinel-2 – 2024 (ഏറ്റവും പുതിയ സൗജന്യം, 10 മീ. വ്യക്തത)'};
 const lyIc=m=>({map:'🛰️',sat:'🛰️²',s2:'🛰️³',tt:'🗺️'}[m]);
 $('btnLayer').onclick=()=>{
@@ -837,8 +848,8 @@ function renderRoutes(){
       const tag=routes.length>1?(i===routes.fastest?u.fast:(i===routes.shortest?u.short:'')):'';
       return `<div class="rc ${i===selIdx?'sel':''}" data-i="${i}"><div class="tm">${fmtT(r.dur)}</div><div class="t">${fmtD(r.dist)}<span>${r.via.length?u.via+' '+esc(r.via.join(', ')):''}</span></div>${tag?`<em>${tag}</em>`:''}</div>`;
     }).join('')+
-    `<div class="actions" style="flex-wrap:wrap"><button class="ghost" id="btnStop">➕ ${X(['സ്റ്റോപ്പ്','Stop','محطة'])}${STOPS.length?' ('+STOPS.length+')':''}</button><button class="ghost" id="btnFav">⭐ ${X(['സേവ്','Save','حفظ'])}</button><button class="ghost" id="btnAvoid">🚫 ${avoidLbl()}</button><button class="ghost" id="btnFuel">⛽ ${X(['ഇന്ധനം','Fuel','وقود'])}</button><button class="ghost" id="btnOff">📥 ${X(['ഓഫ്‌ലൈൻ','Offline','دون اتصال'])}</button>${routes.length>1?`<button class="ghost" id="btnScenic">🌅 ${X(['മനോഹരം','Scenic','أجمل'])}</button>`:''}</div><div class="actions"><button class="ghost" id="btnWx">🌦️ ${X(['കാലാവസ്ഥ','Weather','الطقس'])}</button><button class="ghost" id="btnInfo">ℹ️ ${X(['വിവരങ്ങൾ','Info','معلومات'])}</button></div><div class="actions"><button class="pri" id="btnStart">➤ ${u.start}</button><button class="ghost" id="btnDemo">${u.demo}</button></div>`;
-  $('btnStop').onclick=stopsPanel;$('btnFav').onclick=()=>saveFav();$('btnAvoid').onclick=cycleAvoid;$('btnFuel').onclick=setFuel;$('btnOff').onclick=saveOffline;if($('btnScenic'))$('btnScenic').onclick=scenicFlow;$('btnWx').onclick=showWeather;$('btnInfo').onclick=()=>placeInfo(dest);wxMini();
+    `<div class="actions" style="flex-wrap:wrap"><button class="ghost" id="btnPark">🅿️ ${X(['പാർക്കിംഗ്','Parking','مواقف'])}</button><button class="ghost" id="btnStop">➕ ${X(['സ്റ്റോപ്പ്','Stop','محطة'])}${STOPS.length?' ('+STOPS.length+')':''}</button><button class="ghost" id="btnFav">⭐ ${X(['സേവ്','Save','حفظ'])}</button><button class="ghost" id="btnAvoid">🚫 ${avoidLbl()}</button><button class="ghost" id="btnFuel">⛽ ${X(['ഇന്ധനം','Fuel','وقود'])}</button><button class="ghost" id="btnOff">📥 ${X(['ഓഫ്‌ലൈൻ','Offline','دون اتصال'])}</button>${routes.length>1?`<button class="ghost" id="btnScenic">🌅 ${X(['മനോഹരം','Scenic','أجمل'])}</button>`:''}</div><div class="actions"><button class="ghost" id="btnWx">🌦️ ${X(['കാലാവസ്ഥ','Weather','الطقس'])}</button><button class="ghost" id="btnInfo">ℹ️ ${X(['വിവരങ്ങൾ','Info','معلومات'])}</button></div><div class="actions"><button class="pri" id="btnStart">➤ ${u.start}</button><button class="ghost" id="btnDemo">${u.demo}</button></div>`;
+  $('btnStop').onclick=stopsPanel;$('btnPark').onclick=parkNearDest;$('btnFav').onclick=()=>saveFav();$('btnAvoid').onclick=cycleAvoid;$('btnFuel').onclick=setFuel;$('btnOff').onclick=saveOffline;if($('btnScenic'))$('btnScenic').onclick=scenicFlow;$('btnWx').onclick=showWeather;$('btnInfo').onclick=()=>placeInfo(dest);wxMini();
   $('shX').onclick=closeSheet;
   document.querySelectorAll('.rc').forEach(e=>e.onclick=()=>selectRoute(+e.dataset.i,true));
   document.querySelectorAll('#alts button').forEach(b=>b.onclick=()=>{flow++;goTo(candList[+b.dataset.i],candList,false,flow)});
@@ -959,7 +970,27 @@ function act(L2,st){
   else if(ty==='fork'||ty==='off ramp'||ty==='on ramp'||ty==='merge')a=D.keep[mod.includes('left')?'left':mod.includes('right')?'right':'straight'];
   else a=D.turn[mod]||D.turn.straight;
   const nm=st.name||'';if(nm&&ty!=='arrive'&&ty!=='roundabout'&&ty!=='rotary')a+=D.onto(nm);
+  try{a+=rampExtra(L2,st)}catch(e){}
   return a;
+}
+function rampExtra(L2,st){
+  const m=st.maneuver,ty=m.type;let o='';
+  if(ty==='off ramp'||ty==='fork'||ty==='on ramp'||ty==='merge'){
+    const ex=st.exits&&String(st.exits).split(';')[0],ds=st.destinations&&String(st.destinations).split(/[;,]/).map(x=>x.trim()).filter(Boolean).slice(0,2).join(', ');
+    if(ex&&ty==='off ramp')o+=({ml:' എക്സിറ്റ് '+ex,en:', exit '+ex,ar:'، المخرج '+ex})[L2]||'';
+    if(ds)o+=({ml:', '+ds+' ദിശയിൽ',en:', towards '+ds,ar:'، باتجاه '+ds})[L2]||'';
+  }
+  if(['turn','off ramp','fork','end of road','merge','on ramp'].includes(ty)){
+    const ln=st.intersections&&st.intersections[0]&&st.intersections[0].lanes;
+    if(ln&&ln.length>=2){
+      const v=[];ln.forEach((l,i)=>{if(l.valid)v.push(i)});
+      if(v.length&&v.length<ln.length){
+        const half=ln.length/2,side=v[v.length-1]<half?'l':v[0]>=half?'r':'m';
+        o+=({l:{ml:'. ഇടതുവശത്തെ ലെയ്‌നിൽ നിൽക്കൂ',en:'. Stay in the left lane',ar:'. ابقَ في المسار الأيسر'},r:{ml:'. വലതുവശത്തെ ലെയ്‌നിൽ നിൽക്കൂ',en:'. Stay in the right lane',ar:'. ابقَ في المسار الأيمن'},m:{ml:'. നടുവിലെ ലെയ്‌നിൽ നിൽക്കൂ',en:'. Stay in the middle lane',ar:'. ابقَ في المسار الأوسط'}})[side][L2]||'';
+      }
+    }
+  }
+  return o;
 }
 function icon(st){const t=st.maneuver.type,m=st.maneuver.modifier||'';
   if(t==='arrive')return '🏁';if(t==='waypoint')return '📍';if(t==='roundabout'||t==='rotary')return '⟳';if(m==='uturn')return '↩';
@@ -1120,13 +1151,14 @@ async function loadCams(route){
 }
 
 /* user reports (stored on this phone only) */
-const REPTTL={police:6*3600e3,camera:24*3600e3,hazard:3*3600e3};
+const REPTTL={police:6*3600e3,camera:24*3600e3,hazard:3*3600e3,roadwork:3*24*3600e3,accident:2*3600e3};
+const repIc=t=>({police:'👮',hazard:'⚠️',roadwork:'🚧',accident:'💥'})[t]||'📷';
 const REMOTE=[];
 function getReports(){try{const a=JSON.parse(LS.get('reports')||'[]').concat(REMOTE);const now=Date.now();return a.filter(r=>now-r.t<(REPTTL[r.type]||3600e3))}catch(e){return[]}}
-function addReport(type){
-  if(!cur){say(SP().noGps);return false}
+function addReport(type,pos){
+  const P0=pos||cur;if(!P0){say(SP().noGps);return false}
   let a=[];try{a=JSON.parse(LS.get('reports')||'[]')}catch(e){}
-  const r={id:Math.random().toString(36).slice(2,10),type,lat:cur.lat,lon:cur.lon,t:Date.now()};a.push(r);LS.set('reports',JSON.stringify(a.slice(-200)));
+  const r={id:Math.random().toString(36).slice(2,10),type,lat:P0.lat,lon:P0.lon,t:Date.now()};a.push(r);LS.set('reports',JSON.stringify(a.slice(-200)));
   try{liveBroadcast(r)}catch(e){}try{drawReports()}catch(e){}return true;
 }
 function reportsOnRoute(route){
@@ -1139,10 +1171,11 @@ async function navRouteChanged(){
   if(nav!==my)return;
   my.route.cams=cams;
   my.cams=cams.concat(reportsOnRoute(my.route)).sort((a,b)=>a.s-b.s);my.ci=0;
-  my.cams.forEach(c=>L.marker([c.lat,c.lon],{icon:pinIcon(c.type==='rep'?(c.rt==='police'?'👮':c.rt==='hazard'?'⚠️':'📷'):(c.type==='check'?'🚧':'📷'),true),interactive:false}).addTo(camLayer));
+  my.cams.forEach(c=>L.marker([c.lat,c.lon],{icon:pinIcon(c.type==='rep'?repIc(c.rt):(c.type==='check'?'🚧':'📷'),true),interactive:false}).addTo(camLayer));
   if(my.cams.length&&opts.cams)speak(SP().camsOnRoute(my.cams.length));
 }
 function alertText(c,P,d,short){
+  if(c.type==='rep'&&(c.rt==='roadwork'||c.rt==='accident')){const L2=spokenLang();return c.rt==='roadwork'?({ml:d+' മുന്നിൽ റോഡ് പണി നടക്കുന്നു.',en:'Road works '+d+' ahead.',ar:'أشغال طرق بعد '+d+'.'})[L2]:({ml:d+' മുന്നിൽ അപകടം റിപ്പോർട്ട് ചെയ്തിട്ടുണ്ട്. ശ്രദ്ധിക്കൂ.',en:'Accident reported '+d+' ahead. Take care.',ar:'تم الإبلاغ عن حادث بعد '+d+'.'})[L2]}
   if(c.type==='rep')return c.rt==='police'?P.policeAhead(d):c.rt==='hazard'?P.hazardAhead(d):P.camAhead(d,null);
   if(c.type==='red')return P.redAhead(d);
   if(c.type==='check')return P.checkAhead(d);
@@ -1315,6 +1348,8 @@ function understand(alts,force){
   if(wake){const c=ctlParse(alts);if(c)return{t:'ctl',c}}
   if(any(/ആവർത്ത|ആവര്‍ത്ത|വീണ്ടും പറ|repeat|say again|كرر|أعد/))return{t:'repeat'};
   if(any(/(നാവിഗേഷൻ|യാത്ര|navigation|trip|الملاحة).*(നിർത്ത|നിര്‍ത്ത|stop|end|cancel|إيقاف)/)||(wake&&any(/നിർത്ത|നിര്‍ത്ത|\bstop\b|cancel|إيقاف/)))return{t:'stop'};
+  if(any(/റോഡ് ?(പണി|വർക്ക്)|road ?works?|construction|أشغال/)&&!any(QRE2))return{t:'report',type:'roadwork'};
+  if(any(/അപകടം|accident|crash|حادث/)&&!any(QRE2))return{t:'report',type:'accident'};
   if(any(/പോലീസ്|police|شرطة|ചെക്കിങ്|checking|ചെക്ക് ?പോയിന്റ്|checkpoint|ക്യാമറ|camera|كاميرا|ساهر|saher/)){
     if(any(QRE2))return{t:'alerts'};
     const type=any(/ക്യാമറ|camera|كاميرا|ساهر|saher/)&&!any(/പോലീസ്|police|شرطة|ചെക്ക്|check/)?'camera':'police';
@@ -1400,7 +1435,7 @@ function renderOpts(){
   set('optCams','📷 '+u.cams,opts.cams);
   set('optTips','💡 '+u.tips,opts.tips);
   set('optPray','🕌',opts.pray);
-  $('repPolice').textContent='👮 '+u.rep.police;$('repHaz').textContent='⚠️ '+u.rep.hazard;
+  $('repPolice').textContent='👮 '+u.rep.police;$('repHaz').textContent='⚠️ '+u.rep.hazard;$('repRw').textContent='🚧';$('repAcc').textContent='💥';
 }
 $('optAgent').onclick=()=>{opts.agent=!opts.agent;LS.set('agent',opts.agent?'1':'0');if(opts.agent)agentStart();else agentStop();renderOpts()};
 $('optCams').onclick=()=>{opts.cams=!opts.cams;LS.set('cams',opts.cams?'1':'0');renderOpts()};
@@ -1408,10 +1443,12 @@ $('optPray').onclick=()=>{opts.pray=!opts.pray;LS.set('prayRoute',opts.pray?'1':
 $('optTips').onclick=()=>{opts.tips=!opts.tips;LS.set('tips',opts.tips?'1':'0');renderOpts()};
 $('repPolice').onclick=()=>{if(addReport('police'))say(SP().reported(T[spokenLang()].ui.rep.police))};
 $('repHaz').onclick=()=>{if(addReport('hazard'))say(SP().reported(T[spokenLang()].ui.rep.hazard))};
+$('repRw').onclick=()=>{if(addReport('roadwork'))say(SP().reported(T[spokenLang()].ui.rep.roadwork))};
+$('repAcc').onclick=()=>{if(addReport('accident'))say(SP().reported(T[spokenLang()].ui.rep.accident))};
 
 
 /* ====================== LIVE: traffic, satellite, shared reports, location share ====================== */
-const APP_VERSION='v2.3 · 04 Dec 2026 · build 16';
+const APP_VERSION='v2.4 · 04 Dec 2026 · build 17';
 $('verTag').textContent=APP_VERSION;
 async function forceUpdate(){try{const rs=await navigator.serviceWorker.getRegistrations();for(const x of rs)await x.unregister();const ks=await caches.keys();for(const k of ks)await caches.delete(k)}catch(e){}location.href=location.pathname+'?u='+Date.now()}
 const NTFY='https://ntfy.sh/';
@@ -1433,7 +1470,7 @@ function applyGibs(){
 const cellOf=(la,lo)=>Math.floor(la)+'_'+Math.floor(lo);
 function drawReports(){
   repLayer.clearLayers();
-  getReports().forEach(r=>L.marker([r.lat,r.lon],{icon:pinIcon(r.type==='police'?'👮':r.type==='hazard'?'⚠️':'📷',true),interactive:false}).addTo(repLayer));
+  getReports().forEach(r=>L.marker([r.lat,r.lon],{icon:pinIcon(repIc(r.type),true),interactive:false}).addTo(repLayer));
 }
 function onRemoteReport(r){
   if(!r||typeof r.lat!=='number'||typeof r.lon!=='number'||!REPTTL[r.type])return;
@@ -1444,7 +1481,7 @@ function onRemoteReport(r){
   if(nav&&nav.cams){
     const rt=nav.route;if(distToLine([r.lat,r.lon],rt.coords)<=45){
       const c={type:'rep',rt:r.type,lat:r.lat,lon:r.lon,s:rt.cum[nearestIdx(rt,r.lat,r.lon,0,rt.coords.length-1).i]};
-      if(c.s>nav.s){nav.cams.push(c);nav.cams.sort((a,b)=>a.s-b.s);nav.ci=0;L.marker([r.lat,r.lon],{icon:pinIcon(r.type==='police'?'👮':r.type==='hazard'?'⚠️':'📷',true),interactive:false}).addTo(camLayer)}
+      if(c.s>nav.s){nav.cams.push(c);nav.cams.sort((a,b)=>a.s-b.s);nav.ci=0;L.marker([r.lat,r.lon],{icon:pinIcon(repIc(r.type),true),interactive:false}).addTo(camLayer)}
     }
   }
 }
@@ -1549,7 +1586,9 @@ const XCH=[
  {id:'fav',ic:'⭐',l:['ഇഷ്ടങ്ങൾ','Favourites','المفضلة']},
  {id:'off',ic:'📴',l:['ഓഫ്‌ലൈൻ റൂട്ട്','Offline route','مسار دون اتصال']},
  {id:'dep',ic:'⏰',l:['ഇറങ്ങേണ്ട സമയം','When to leave','متى أغادر']},
- {id:'fam',ic:'👨‍👩‍👧',l:['ഫാമിലി','Family','العائلة']}];
+ {id:'fam',ic:'👨‍👩‍👧',l:['ഫാമിലി','Family','العائلة']},
+ {id:'rpt',ic:'📊',l:['ഡ്രൈവിംഗ് റിപ്പോർട്ട്','Driving report','تقرير القيادة']},
+ {id:'theme',ic:'🌓',l:['തീം','Theme','المظهر']}];
 const getPl=k=>{try{return JSON.parse(LS.get('pl_'+k)||'null')}catch(e){return null}};
 async function savePl(k){
   const p=await getPos();if(!p){sayInfo(SP().noGps,'⚠️');return}
@@ -1573,6 +1612,8 @@ async function xChip(id,long){
   if(id==='off')return offlineStart();
   if(id==='dep')return departPanel();
   if(id==='fam')return grpPanel();
+  if(id==='rpt')return showReport();
+  if(id==='theme')return cycleTheme();
   const have=getPl(id);
   if(id==='car'&&have&&!long)return carPanel();
   if(long||!have){await savePl(id);return}
@@ -1627,7 +1668,7 @@ function logTrip(n){
   if(!n||!n.s||n.s<300)return;
   let a=[];try{a=JSON.parse(LS.get('trips')||'[]')}catch(e){}
   const cs=n.route.coords.slice(0,Math.max(2,(n.pi||0)+1)),stp=Math.max(1,Math.floor(cs.length/140));
-  a.push({t:n.t0||Date.now(),to:(dest&&dest.name)||'',km:+(n.s/1000).toFixed(1),min:Math.round((Date.now()-(n.t0||Date.now()))/60000),pts:cs.filter((_,i)=>i%stp===0).map(c=>[+c[0].toFixed(5),+c[1].toFixed(5)]),sc:(driveScore(n)||{}).score});
+  a.push({t:n.t0||Date.now(),to:(dest&&dest.name)||'',km:+(n.s/1000).toFixed(1),min:Math.round((Date.now()-(n.t0||Date.now()))/60000),pts:cs.filter((_,i)=>i%stp===0).map(c=>[+c[0].toFixed(5),+c[1].toFixed(5)]),sc:(driveScore(n)||{}).score,hb:(driveScore(n)||{}).brake,ov:(driveScore(n)||{}).over,mx:(driveScore(n)||{}).max});
   {const ds=driveScore(n);if(ds){setTimeout(()=>{const m=X(['ഡ്രൈവിങ് സ്കോർ '+ds.score+' / 100. '+(ds.brake?ds.brake+' തവണ ശക്തമായി ബ്രേക്ക് ചെയ്തു. ':'')+(ds.over>20?'അമിതവേഗത്തിൽ '+ds.over+' സെക്കൻഡ്.':''),'Driving score '+ds.score+' out of 100. '+(ds.brake?ds.brake+' hard brakes. ':'')+(ds.over>20?ds.over+' s over the limit.':''),'تقييم القيادة '+ds.score]);speak(m);sayInfo('⭐ '+m,'⭐',9000)},2500)}}
   LS.set('trips',JSON.stringify(a.slice(-100)));
 }
@@ -1913,6 +1954,7 @@ function ctlParse(alts){
   if(hasRe(a,/ഫാമിലി|കുടുംബ.*ലൊക്കേഷൻ|family (group|location)|مجموعة العائلة/))return{a:'family'};
   if(hasRe(a,/(ഇന്ധനം|fuel|وقود).*\d|\d.*(km|കിലോമീറ്റർ|കി\.?മീ).*(ഇന്ധനം|fuel)/)&&num)return{a:'fuel',v:num};
   if(hasRe(a,/നാവിഗേഷൻ തുടങ്ങ|start (navigation|driving|the trip)|ابدأ الملاحة/)&&routes.length)return{a:'startNav'};
+  if(hasRe(a,/ഇന്ധനം (കുറവ്|തീരാറായി)|പെട്രോൾ (കുറവ്|തീരാറായി|തീർന്നു)|low (on )?(fuel|gas|petrol)|running out of (fuel|gas|petrol)|الوقود قليل|بنزين قليل/))return{a:'lowFuel'};
   if(hasRe(a,/\bsos\b|സഹായം വേണം|അപകടം പറ്റി|help me|emergency|النجدة|طوارئ/))return{a:'sos'};
   if(hasRe(a,/സ്റ്റോപ്പ് ചേർക്ക|ഇടയ്ക്ക്.*(കയറണം|പോകണം)|add (a )?stop|stop (at|by)|\bvia\b|أضف محطة/)&&dest){const q=(alts[0]||'').replace(/സ്റ്റോപ്പ് ചേർക്കൂ?|ഇടയ്ക്ക്|കയറണം|പോകണം|add (a )?stop( at| in)?|stop (at|by)|\bvia\b|أضف محطة/gi,' ').trim();return{a:'addStop',q}}
   const tm=parseTime(a.join(' '));
@@ -1938,6 +1980,7 @@ async function ctlDo(c){
     case 'share':startShare();return ok(X(['ലൊക്കേഷൻ ഷെയർ ലിങ്ക് തയ്യാറാക്കി','Sharing link ready','تم إنشاء الرابط']));
     case 'family':return grpPanel();
     case 'sos':return sosPanel();
+    case 'lowFuel':{if(nav)return handlePoi({t:'poi',cat:'fuel',mode:'along'});const my=++flow;return nearbyFlow('fuel',true,my)}
     case 'addStop':{if(!c.q){stopsPanel();return}const r=await resolvePlace([c.q]);if(r.list&&r.list.length){await addStopPlace(r.list[0]);return ok(X(['സ്റ്റോപ്പ് ചേർത്തു: '+r.list[0].name,'Stop added: '+r.list[0].name,'تمت الإضافة']))}return say(SP().notFound)}
     case 'fuel':LS.set('fuelKm',String(c.v));LS.set('fuelT',String(Date.now()));if(nav)nav.fuel=c.v-nav.s/1000;return ok(X(['ഇന്ധന റേഞ്ച് '+c.v+' കിലോമീറ്റർ ആയി സേവ് ചെയ്തു','Fuel range set to '+c.v+' km','تم حفظ المدى']));
     case 'startNav':return startNav(false);
@@ -2284,10 +2327,11 @@ function pickPanel(){
   const pn=$('livePanel'),q=PK;
   pn.innerHTML=`<h3>📌 <span id="pkN">${esc(q.name)}</span></h3>
   <div class="lr"><b id="pkD">${cur?'📏 '+kmTxt(hav([cur.lat,cur.lon],[q.lat,q.lon]))+' '+X(['(നേർരേഖ)','(straight line)','(مباشر)']):''}<small id="pkS">${esc((q.sub||'').split(',').slice(0,3).join(','))}</small></b></div>
-  <div class="lr" style="flex-wrap:wrap"><button class="lb on" id="pkGo" style="padding:10px 16px">▶️ ${X(['പോകാം','Go','اذهب'])}</button><button class="lb" id="pkCar">🅿️ ${X(['വണ്ടി ഇവിടെ','My car here','سيارتي'])}</button><button class="lb" id="pkFav">⭐ ${X(['സേവ്','Save','حفظ'])}</button><button class="lb" id="pkHome">🏠</button><button class="lb" id="pkOff">🏢</button>${dest?`<button class="lb" id="pkStop">➕ ${X(['സ്റ്റോപ്പ്','Stop','محطة'])}</button>`:''}<button class="lb" id="pkX">✕</button></div>`;
+  <div class="lr" style="flex-wrap:wrap"><button class="lb on" id="pkGo" style="padding:10px 16px">▶️ ${X(['പോകാം','Go','اذهب'])}</button><button class="lb" id="pkCar">🅿️ ${X(['വണ്ടി ഇവിടെ','My car here','سيارتي'])}</button><button class="lb" id="pkFav">⭐ ${X(['സേവ്','Save','حفظ'])}</button><button class="lb" id="pkHome">🏠</button><button class="lb" id="pkOff">🏢</button>${dest?`<button class="lb" id="pkStop">➕ ${X(['സ്റ്റോപ്പ്','Stop','محطة'])}</button>`:''}<button class="lb" id="pkRw">🚧</button><button class="lb" id="pkAc">💥</button><button class="lb" id="pkHz">⚠️</button><button class="lb" id="pkX">✕</button></div>`;
   pn.style.display='block';
   const close=()=>{pn.style.display='none';pickLayer.clearLayers()};
   $('pkX').onclick=close;
+  [['pkRw','roadwork'],['pkAc','accident'],['pkHz','hazard']].forEach(([id,t])=>$(id).onclick=()=>{if(addReport(t,{lat:PK.lat,lon:PK.lon}))sayInfo(repIc(t)+' '+SP().reported(T[spokenLang()].ui.rep[t]),repIc(t),4000);close()});
   $('pkGo').onclick=()=>{pn.style.display='none';pickLayer.clearLayers();const my=++flow;goTo(Object.assign({},PK),[PK],false,my)};
   const setP=(k,ic,lbl)=>{LS.set('pl_'+k,JSON.stringify({lat:PK.lat,lon:PK.lon,name:lbl,sub:PK.sub||'',t:Date.now()}));sayInfo(ic+' '+X(['സേവ് ചെയ്തു: ','Saved: ','تم الحفظ: '])+lbl,ic,3000);if(k==='car')drawCar();close()};
   $('pkCar').onclick=()=>setP('car','🅿️',X(['എൻ്റെ വണ്ടി','My car','سيارتي']));
@@ -2319,6 +2363,49 @@ async function mapPick(ll){
   el.addEventListener('contextmenu',e=>e.preventDefault());
 })();
 drawCar();
+
+
+/* ====================== v2.4: parking near destination, driving report, theme ====================== */
+async function parkNearDest(){
+  if(!dest)return;const du=dest;
+  sayInfo(U().searching,'🅿️',0);
+  let r=500,list=[];
+  for(let i=0;i<3&&!list.length;i++){list=await overpass('parking',du.lat,du.lon,r);r*=2.5}
+  list.forEach(x=>{x.d=hav([du.lat,du.lon],[x.lat,x.lon]);if(!x.name)x.name=X(['പാർക്കിംഗ്','Parking','موقف'])});
+  list.sort((a,b)=>a.d-b.d);list=list.slice(0,8);sayInfo('');
+  if(!list.length){sayInfo(U().noNear,'⚠️');return}
+  showResults('parking',list);
+  sayInfo('🅿️ '+X(['ലക്ഷ്യസ്ഥാനത്തിനടുത്തുള്ള പാർക്കിംഗ് (ദൂരം ലക്ഷ്യസ്ഥാനത്ത് നിന്ന്)','Parking near your destination (distance from it)','مواقف قرب الوجهة']),'🅿️',5000);
+}
+function cycleTheme(){
+  const o=['auto','dark','light'],c=LS.get('theme')||'auto',n=o[(o.indexOf(c)+1)%3];LS.set('theme',n);applyTheme();
+  sayInfo('🌓 '+({auto:X(['ഓട്ടോ (രാത്രി 6 മുതൽ രാവിലെ 5:30 വരെ ഡാർക്ക്)','Auto (dark 6pm–5:30am)','تلقائي']),dark:X(['ഡാർക്ക്','Dark','داكن']),light:X(['ലൈറ്റ്','Light','فاتح'])})[n],'🌓',3500);
+}
+function showReport(){
+  let a=[];try{a=JSON.parse(LS.get('trips')||'[]')}catch(e){}
+  const now=Date.now(),W=7*864e5,cur7=a.filter(t=>now-t.t<W),prev7=a.filter(t=>now-t.t>=W&&now-t.t<2*W);
+  const sum=(l,f)=>l.reduce((x,y)=>x+(y[f]||0),0),pn=$('livePanel');
+  const km=sum(cur7,'km'),mn=sum(cur7,'min'),pk=sum(prev7,'km');
+  const sc=cur7.filter(t=>t.sc!=null),avg=sc.length?Math.round(sum(sc,'sc')/sc.length):null;
+  const days=[];for(let i=6;i>=0;i--){const d0=new Date(now-i*864e5);d0.setHours(0,0,0,0);const e=d0.getTime()+864e5;
+    const k=a.filter(t=>t.t>=d0.getTime()&&t.t<e).reduce((x,y)=>x+y.km,0);days.push({l:d0.toLocaleDateString(spokenLang()==='ml'?'ml-IN':spokenLang()==='ar'?'ar-SA':'en-GB',{weekday:'short'}),k})}
+  const mx=Math.max(1,...days.map(d=>d.k));
+  const hrs=new Array(24).fill(0);cur7.forEach(t=>hrs[new Date(t.t).getHours()]+=1);
+  const bh=hrs.indexOf(Math.max(...hrs));
+  const dc={};cur7.forEach(t=>{if(t.to)dc[t.to]=(dc[t.to]||0)+1});const top=Object.entries(dc).sort((x,y)=>y[1]-x[1])[0];
+  const hb=sum(cur7,'hb'),ov=sum(cur7,'ov'),vmax=Math.max(0,...cur7.map(t=>t.mx||0));
+  const row=(t,v)=>`<div class="lr"><b>${t}<small>${v}</small></b></div>`;
+  pn.innerHTML=`<h3>📊 ${X(['ഈ ആഴ്ചത്തെ ഡ്രൈവിംഗ്','Your week of driving','قيادتك هذا الأسبوع'])}</h3>`+
+  (cur7.length?
+   row('🚗 '+cur7.length+' '+X(['യാത്രകൾ','trips','رحلات'])+' · '+km.toFixed(1)+' km',Math.floor(mn/60)+'h '+(mn%60)+'m'+(prev7.length||pk?' · '+X(['മുൻ ആഴ്ച ','Last week ','الأسبوع الماضي '])+pk.toFixed(0)+' km':''))+
+   (avg!=null?row('⭐ '+X(['ശരാശരി സ്കോർ ','Average score ','متوسط التقييم '])+avg+' / 100',X(['ഏറ്റവും മികച്ചത് ','Best ','الأفضل '])+Math.max(...sc.map(t=>t.sc))+' · '+X(['കുറവ് ','Lowest ','الأدنى '])+Math.min(...sc.map(t=>t.sc))):'')+
+   row('🛑 '+hb+' '+X(['ശക്തമായ ബ്രേക്ക്','hard brakes','فرملة قوية'])+' · ⚡ '+ov+' s '+X(['അമിതവേഗം','speeding','سرعة زائدة']),vmax?X(['ഉയർന്ന വേഗം ','Top speed ','أعلى سرعة '])+vmax+' km/h':'')+
+   row('🕒 '+X(['ഏറ്റവും തിരക്കുള്ള സമയം ','Busiest hour ','أكثر ساعة '])+String(bh).padStart(2,'0')+':00',top?'📍 '+esc(top[0])+' ×'+top[1]:'')+
+   `<div class="lr" style="display:block"><div style="display:flex;align-items:flex-end;gap:6px;height:80px">${days.map(d=>`<div style="flex:1;text-align:center;font-size:10px"><div style="height:${Math.round(d.k/mx*56)}px;min-height:2px;background:var(--pri);border-radius:4px 4px 0 0"></div>${d.l}</div>`).join('')}</div></div>`
+   :row(X(['ഈ ആഴ്ച യാത്രകളൊന്നുമില്ല','No trips this week','لا رحلات هذا الأسبوع']),X(['നാവിഗേഷൻ ഉപയോഗിച്ച് യാത്ര ചെയ്താൽ ഇവിടെ കാണും','Trips appear here after you navigate','']) ))+
+  `<div class="lr"><b></b><button class="lb" id="rpX">✕</button></div>`;
+  pn.style.display='block';$('rpX').onclick=()=>{pn.style.display='none'};
+}
 
 /* ====================== search box & suggestions ====================== */
 let sgT=null,sgSeq=0;
