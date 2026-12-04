@@ -185,7 +185,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 
 <div id="navBar">
   <div id="navOpts">
-    <button class="opt" id="optAgent"></button><button class="opt" id="optCams"></button><button class="opt" id="optTips"></button><button class="opt" id="optPray"></button><button class="opt" id="repPolice"></button><button class="opt" id="repHaz"></button><button class="opt" id="repRw"></button><button class="opt" id="repAcc"></button>
+    <button class="opt" id="optAgent"></button><button class="opt" id="optCams"></button><button class="opt" id="optTips"></button><button class="opt" id="optPray"></button><button class="opt" id="optRec"></button><button class="opt" id="repPolice"></button><button class="opt" id="repHaz"></button><button class="opt" id="repRw"></button><button class="opt" id="repAcc"></button>
   </div>
   <div class="row">
     <div class="c"><b id="nbRem"></b><small id="nbSub"></small></div>
@@ -1464,11 +1464,13 @@ function renderOpts(){
   set('optCams','📷 '+u.cams,opts.cams);
   set('optTips','💡 '+u.tips,opts.tips);
   set('optPray','🕌',opts.pray);
+  set('optRec','⏺ '+X(['റെക്കോർഡ്','Rec','تسجيل']),!!(nav&&nav.rec),!!(nav&&nav.rec));
   $('repPolice').textContent='👮 '+u.rep.police;$('repHaz').textContent='⚠️ '+u.rep.hazard;$('repRw').textContent='🚧';$('repAcc').textContent='💥';
 }
 $('optAgent').onclick=()=>{opts.agent=!opts.agent;LS.set('agent',opts.agent?'1':'0');if(opts.agent)agentStart();else agentStop();renderOpts()};
 $('optCams').onclick=()=>{opts.cams=!opts.cams;LS.set('cams',opts.cams?'1':'0');renderOpts()};
 $('optPray').onclick=()=>{opts.pray=!opts.pray;LS.set('prayRoute',opts.pray?'1':'0');renderOpts();if(opts.pray)prayerPlan()};
+$('optRec').onclick=()=>{if(!nav)return;nav.rec=!nav.rec;renderOpts();sayInfo('⏺ '+(nav.rec?X(['റെക്കോർഡിംഗ് തുടങ്ങി','Recording started','بدأ التسجيل']):X(['റെക്കോർഡിംഗ് നിർത്തി (ഈ യാത്ര സേവ് ചെയ്യില്ല)','Recording stopped (this trip will not be saved)','توقف التسجيل'])),'⏺',3000)};
 $('optTips').onclick=()=>{opts.tips=!opts.tips;LS.set('tips',opts.tips?'1':'0');renderOpts()};
 $('repPolice').onclick=()=>{if(addReport('police'))say(SP().reported(T[spokenLang()].ui.rep.police))};
 $('repHaz').onclick=()=>{if(addReport('hazard'))say(SP().reported(T[spokenLang()].ui.rep.hazard))};
@@ -1477,7 +1479,7 @@ $('repAcc').onclick=()=>{if(addReport('accident'))say(SP().reported(T[spokenLang
 
 
 /* ====================== LIVE: traffic, satellite, shared reports, location share ====================== */
-const APP_VERSION='v2.7 · 04 Dec 2026 · build 20';
+const APP_VERSION='v2.8 · 04 Dec 2026 · build 21';
 $('verTag').textContent=APP_VERSION;$('verTag').style.pointerEvents='auto';$('verTag').onclick=()=>openGuide();
 async function forceUpdate(){try{const rs=await navigator.serviceWorker.getRegistrations();for(const x of rs)await x.unregister();const ks=await caches.keys();for(const k of ks)await caches.delete(k)}catch(e){}location.href=location.pathname+'?u='+Date.now()}
 const NTFY='https://ntfy.sh/';
@@ -1619,6 +1621,7 @@ const XCH=[
  {id:'fam',ic:'👨‍👩‍👧',l:['ഫാമിലി','Family','العائلة']},
  {id:'badge',ic:'🏆',l:['ബാഡ്ജുകൾ','Badges','الأوسمة']},
  {id:'style',ic:'🎨',l:['സ്റ്റൈൽ','Style','المظهر']},
+ {id:'rec',ic:'⏺',l:['റെക്കോർഡ്','Record','تسجيل']},
  {id:'rpt',ic:'📊',l:['ഡ്രൈവിംഗ് റിപ്പോർട്ട്','Driving report','تقرير القيادة']},
  {id:'theme',ic:'🌓',l:['തീം','Theme','المظهر']}];
 const getPl=k=>{try{return JSON.parse(LS.get('pl_'+k)||'null')}catch(e){return null}};
@@ -1645,6 +1648,7 @@ async function xChip(id,long){
   if(id==='dep')return departPanel();
   if(id==='fam')return grpPanel();
   if(id==='help')return openGuide();
+  if(id==='rec')return recPanel();
   if(id==='style')return stylePanel();
   if(id==='badge')return showBadges();
   if(id==='rpt')return showReport();
@@ -1701,13 +1705,15 @@ async function weatherFlow(){
 /* trip log (stored on this phone) */
 function logTrip(n){
   if(!n||!n.s||n.s<300)return;
+  const keep=!!n.rec||LS.get('autoRec')==='1';
   let a=[];try{a=JSON.parse(LS.get('trips')||'[]')}catch(e){}
   const cs=n.route.coords.slice(0,Math.max(2,(n.pi||0)+1)),stp=Math.max(1,Math.floor(cs.length/140));
-  a.push({t:n.t0||Date.now(),to:(dest&&dest.name)||'',km:+(n.s/1000).toFixed(1),min:Math.round((Date.now()-(n.t0||Date.now()))/60000),pts:cs.filter((_,i)=>i%stp===0).map(c=>[+c[0].toFixed(5),+c[1].toFixed(5)]),sc:(driveScore(n)||{}).score,hb:(driveScore(n)||{}).brake,ov:(driveScore(n)||{}).over,mx:(driveScore(n)||{}).max});
+  if(keep)a.push({t:n.t0||Date.now(),to:(dest&&dest.name)||'',km:+(n.s/1000).toFixed(1),min:Math.round((Date.now()-(n.t0||Date.now()))/60000),pts:cs.filter((_,i)=>i%stp===0).map(c=>[+c[0].toFixed(5),+c[1].toFixed(5)]),sc:(driveScore(n)||{}).score,hb:(driveScore(n)||{}).brake,ov:(driveScore(n)||{}).over,mx:(driveScore(n)||{}).max});
   {const ds=driveScore(n);if(ds){setTimeout(()=>{const m=X(['ഡ്രൈവിങ് സ്കോർ '+ds.score+' / 100. '+(ds.brake?ds.brake+' തവണ ശക്തമായി ബ്രേക്ക് ചെയ്തു. ':'')+(ds.over>20?'അമിതവേഗത്തിൽ '+ds.over+' സെക്കൻഡ്.':''),'Driving score '+ds.score+' out of 100. '+(ds.brake?ds.brake+' hard brakes. ':'')+(ds.over>20?ds.over+' s over the limit.':''),'تقييم القيادة '+ds.score]);speak(m);sayInfo('⭐ '+m,'⭐',9000)},2500)}}
-  LS.set('trips',JSON.stringify(a.slice(-100)));
+  if(keep){LS.set('trips',JSON.stringify(a.slice(-100)));
   try{lifeAdd(a)}catch(e){}
   setTimeout(()=>{try{badgeCheck()}catch(e){}},9000);
+  setTimeout(()=>sayInfo('⏺ '+X(['യാത്ര റെക്കോർഡ് സേവ് ചെയ്തു','Trip recording saved','تم حفظ التسجيل']),'⏺',3500),600)}
 }
 function showTrips(){
   let a=[];try{a=JSON.parse(LS.get('trips')||'[]')}catch(e){}
@@ -1715,7 +1721,7 @@ function showTrips(){
   const tot=a.reduce((x,y)=>x+y.km,0),mins=a.reduce((x,y)=>x+y.min,0);
   p.innerHTML=`<h3>🚗 ${X(['എൻ്റെ യാത്രകൾ','My trips','رحلاتي'])}</h3>`+
    (a.length?`<div class="lr"><b>${X(['ആകെ','Total','المجموع'])}: ${tot.toFixed(1)} km · ${Math.floor(mins/60)}h ${mins%60}m<small>${a.length} ${X(['യാത്രകൾ','trips','رحلات'])}</small></b></div>`+a.slice(-10).reverse().map(t=>`<div class="lr"><b>${esc(t.to||'—')}<small>${new Date(t.t).toLocaleString([],{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}</small></b><span>${t.sc?'⭐'+t.sc+' · ':''}${t.km} km · ${t.min} min</span>${t.pts?`<button class="lb" data-img="${a.indexOf(t)}">🖼️</button><button class="lb" data-vid="${a.indexOf(t)}">🎬</button>`:''}</div>`).join('')
-   :`<div class="lr"><b>${X(['ഇതുവരെ യാത്രകളില്ല. നാവിഗേഷൻ തുടങ്ങി നിർത്തിയാൽ ഇവിടെ സേവ് ആകും.','No trips yet. They are saved after you navigate.','لا توجد رحلات بعد'])}</b></div>`)+
+   :`<div class="lr"><b>${X(['റെക്കോർഡ് ചെയ്ത യാത്രകളില്ല. ⏺ "റെക്കോർഡ്" ചിപ്പ് അല്ലെങ്കിൽ നാവിഗേഷൻ ബാറിലെ ⏺ അമർത്തിയാൽ യാത്ര ഇവിടെ സേവ് ആകും.','No recorded trips. Use the ⏺ "Record" chip or ⏺ in the navigation bar to save a trip here.','لا توجد رحلات بعد'])}</b></div>`)+
    `<div class="lr"><button class="lb" id="trClr">🗑️ ${X(['മായ്ക്കുക','Clear','مسح'])}</button><b></b><button class="lb" id="trX">✕</button></div>`;
   p.style.display='block';
   $('trX').onclick=()=>{p.style.display='none'};
@@ -1993,6 +1999,8 @@ function ctlParse(alts){
   if(hasRe(a,/(ഇന്ധനം|fuel|وقود).*\d|\d.*(km|കിലോമീറ്റർ|കി\.?മീ).*(ഇന്ധനം|fuel)/)&&num)return{a:'fuel',v:num};
   if(hasRe(a,/നാവിഗേഷൻ തുടങ്ങ|start (navigation|driving|the trip)|ابدأ الملاحة/)&&routes.length)return{a:'startNav'};
   if(hasRe(a,/ഇന്ധനം (കുറവ്|തീരാറായി)|പെട്രോൾ (കുറവ്|തീരാറായി|തീർന്നു)|low (on )?(fuel|gas|petrol)|running out of (fuel|gas|petrol)|الوقود قليل|بنزين قليل/))return{a:'lowFuel'};
+  if(hasRe(a,/റെക്കോർഡ് (നിർത്ത|മതി)|stop recording|أوقف التسجيل/))return{a:'rec',v:false};
+  if(hasRe(a,/റെക്കോർഡ് (ചെയ്യൂ|ചെയ്യ്|തുടങ്ങ)|start recording|record (this |the )?(trip|drive|route)|سجل الرحلة/))return{a:'rec',v:true};
   if(hasRe(a,/ഫീച്ചർ|ഫീച്ചേഴ്സ്|ആപ്പ് ഗൈഡ്|എന്തൊക്കെ ചെയ്യാം|what can you do|app guide|features list|show features|الدليل|المميزات/))return{a:'help'};
   if(hasRe(a,/\bsos\b|സഹായം വേണം|അപകടം പറ്റി|help me|emergency|النجدة|طوارئ/))return{a:'sos'};
   if(hasRe(a,/സ്റ്റോപ്പ് ചേർക്ക|ഇടയ്ക്ക്.*(കയറണം|പോകണം)|add (a )?stop|stop (at|by)|\bvia\b|أضف محطة/)&&dest){const q=(alts[0]||'').replace(/സ്റ്റോപ്പ് ചേർക്കൂ?|ഇടയ്ക്ക്|കയറണം|പോകണം|add (a )?stop( at| in)?|stop (at|by)|\bvia\b|أضف محطة/gi,' ').trim();return{a:'addStop',q}}
@@ -2020,6 +2028,7 @@ async function ctlDo(c){
     case 'family':return grpPanel();
     case 'sos':return sosPanel();
     case 'help':return openGuide();
+    case 'rec':return recSet(c.v);
     case 'lowFuel':{if(nav)return handlePoi({t:'poi',cat:'fuel',mode:'along'});const my=++flow;return nearbyFlow('fuel',true,my)}
     case 'addStop':{if(!c.q){stopsPanel();return}const r=await resolvePlace([c.q]);if(r.list&&r.list.length){await addStopPlace(r.list[0]);return ok(X(['സ്റ്റോപ്പ് ചേർത്തു: '+r.list[0].name,'Stop added: '+r.list[0].name,'تمت الإضافة']))}return say(SP().notFound)}
     case 'fuel':LS.set('fuelKm',String(c.v));LS.set('fuelT',String(Date.now()));if(nav)nav.fuel=c.v-nav.s/1000;return ok(X(['ഇന്ധന റേഞ്ച് '+c.v+' കിലോമീറ്റർ ആയി സേവ് ചെയ്തു','Fuel range set to '+c.v+' km','تم حفظ المدى']));
@@ -2698,6 +2707,55 @@ function stylePanel(){
   $('stX').onclick=()=>{pn.style.display='none'};
 }
 GUIDE[3].i.push(['🎨','സ്റ്റൈൽ / തീം','Style / theme','"സ്റ്റൈൽ" ചിപ്പ്: ക്ലാസിക്, ഗ്ലാസ്, ഡാഷ്ബോർഡ് (കാർ ഡിസ്പ്ലേ), മിനിമൽ എന്നിവയിൽ ഏതും തിരഞ്ഞെടുക്കാം; ആക്സൻ്റ് നിറവും (നീല/ടീൽ/വയലറ്റ്/ഓറഞ്ച്) പകൽ/രാത്രി മോഡും അവിടെ തന്നെ മാറ്റാം.','The "Style" chip lets you choose Classic, Glass, Dashboard (car display) or Minimal, plus the accent colour (blue / teal / violet / orange) and day/night mode.']);
+
+
+/* ====================== v2.8: manual trip recording ====================== */
+const FREC={on:false,id:null,pts:[],t0:0,km:0,last:null,wl:null};
+function recSet(v){
+  const msg=m=>{sayInfo('⏺ '+m,'⏺',3000);try{speak(m)}catch(e){}};
+  if(nav){nav.rec=!!v;renderOpts();return msg(v?X(['റെക്കോർഡിംഗ് തുടങ്ങി','Recording started','بدأ التسجيل']):X(['റെക്കോർഡിംഗ് നിർത്തി','Recording stopped','توقف التسجيل']))}
+  if(v){freeRecStart();msg(X(['റെക്കോർഡിംഗ് തുടങ്ങി','Recording started','بدأ التسجيل']))}else{const sv=freeRecStop(true);msg(sv?X(['യാത്ര സേവ് ചെയ്തു','Trip saved','تم الحفظ']):X(['റെക്കോർഡിംഗ് നിർത്തി','Recording stopped','توقف التسجيل']))}
+}
+function freeRecStart(){
+  if(FREC.on||!navigator.geolocation)return;
+  FREC.pts=[];FREC.km=0;FREC.t0=Date.now();FREC.last=null;FREC.on=true;
+  FREC.id=navigator.geolocation.watchPosition(p=>{
+    if(p.coords.accuracy>60)return;const c=[p.coords.latitude,p.coords.longitude];
+    if(FREC.last){const d=hav(FREC.last,c);if(d<8)return;FREC.km+=d/1000}
+    FREC.last=c;FREC.pts.push(c)},()=>{},{enableHighAccuracy:true,maximumAge:2000});
+  try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(w=>{FREC.wl=w}).catch(()=>{})}catch(e){}
+}
+function freeRecStop(save){
+  try{if(FREC.id!=null)navigator.geolocation.clearWatch(FREC.id)}catch(e){}
+  try{FREC.wl&&FREC.wl.release()}catch(e){}FREC.wl=null;FREC.id=null;
+  const was=FREC.on;FREC.on=false;let saved=false;
+  if(was&&save&&FREC.pts.length>=2&&FREC.km>=0.1){
+    const stp=Math.max(1,Math.floor(FREC.pts.length/140));
+    let a=[];try{a=JSON.parse(LS.get('trips')||'[]')}catch(e){}
+    a.push({t:FREC.t0,to:X(['⏺ റെക്കോർഡ് ചെയ്ത വഴി','⏺ Recorded route','⏺ مسار مسجل']),km:+FREC.km.toFixed(1),min:Math.max(1,Math.round((Date.now()-FREC.t0)/60000)),pts:FREC.pts.filter((_,i)=>i%stp===0||i===FREC.pts.length-1).map(c=>[+c[0].toFixed(5),+c[1].toFixed(5)])});
+    LS.set('trips',JSON.stringify(a.slice(-100)));try{lifeAdd(a)}catch(e){}saved=true;
+  }
+  FREC.pts=[];return saved;
+}
+function recPanel(){
+  const pn=$('livePanel'),auto=LS.get('autoRec')==='1',navRec=!!(nav&&nav.rec);
+  const live=FREC.on||navRec;
+  pn.innerHTML=`<h3>⏺ ${X(['യാത്ര റെക്കോർഡ് ചെയ്യൽ','Record a trip','تسجيل رحلة'])}</h3>`+
+   `<div class="lr"><b>${live?'🔴 '+X(['റെക്കോർഡ് ചെയ്യുന്നു','Recording','جارٍ التسجيل'])+(FREC.on?'<small>'+FREC.km.toFixed(1)+' km · '+Math.round((Date.now()-FREC.t0)/60000)+' min</small>':'<small>'+X(['നാവിഗേഷൻ യാത്ര','Navigation trip','رحلة ملاحة'])+'</small>'):X(['ഇപ്പോൾ റെക്കോർഡ് ചെയ്യുന്നില്ല','Not recording','لا تسجيل'])+'<small>'+X(['നിങ്ങൾ ആവശ്യപ്പെടുമ്പോൾ മാത്രം റെക്കോർഡ് ചെയ്യും','Records only when you ask','يسجل عند الطلب'])+'</small>'}</b>`+
+   (live?`<button class="lb on" style="background:#d93025" id="rcStop">⏹ ${X(['നിർത്തി സേവ് ചെയ്യൂ','Stop & save','إيقاف وحفظ'])}</button>`:`<button class="lb on" id="rcGo">▶️ ${X(['തുടങ്ങൂ','Start','ابدأ'])}</button>`)+`</div>`+
+   (FREC.on?`<div class="lr"><b>${X(['ഉപേക്ഷിക്കൂ (സേവ് ചെയ്യാതെ)','Discard (do not save)','تجاهل'])}</b><button class="lb" id="rcDel">🗑️</button></div>`:'')+
+   `<div class="lr"><b>${X(['ഓട്ടോമാറ്റിക് റെക്കോർഡിംഗ്','Automatic recording','تسجيل تلقائي'])}<small>${X(['ഓൺ ആക്കിയാൽ ഓരോ നാവിഗേഷൻ യാത്രയും സ്വയം സേവ് ആകും (ഇപ്പോൾ ഓഫ്)','When on, every navigation trip is saved automatically (default off)','عند التشغيل تحفظ كل رحلة'])}</small></b><button class="lb ${auto?'on':''}" id="rcAuto">${auto?'ON':'OFF'}</button></div>`+
+   `<div class="lr"><b style="font-size:12px;font-weight:400;color:var(--mut)">${X(['നാവിഗേഷൻ ഇല്ലാതെ റെക്കോർഡ് ചെയ്യുമ്പോൾ ആപ്പ് സ്ക്രീനിൽ തുറന്നിരിക്കണം. സേവ് ചെയ്ത യാത്രകൾ "യാത്രകൾ" ചിപ്പിൽ കാണാം.','Without navigation the app must stay open on screen. Saved trips appear in the "Trips" chip.','يجب أن يبقى التطبيق مفتوحا'])}</b><button class="lb" id="rcX">✕</button></div>`;
+  pn.style.display='block';
+  $('rcX').onclick=()=>{pn.style.display='none'};
+  if($('rcGo'))$('rcGo').onclick=()=>{if(nav){nav.rec=true;renderOpts()}else freeRecStart();recPanel()};
+  if($('rcStop'))$('rcStop').onclick=()=>{if(FREC.on){const sv=freeRecStop(true);sayInfo('⏺ '+(sv?X(['യാത്ര സേവ് ചെയ്തു','Trip saved','تم الحفظ']):X(['സേവ് ചെയ്യാൻ ദൂരം പോരാ','Too short to save','قصيرة جدا'])),'⏺',3500)}else if(nav){nav.rec=false;renderOpts()}recPanel()};
+  if($('rcDel'))$('rcDel').onclick=()=>{freeRecStop(false);recPanel()};
+  $('rcAuto').onclick=()=>{LS.set('autoRec',auto?'0':'1');recPanel()};
+}
+(function(){const b=document.createElement('button');b.id='recBadge';b.style.cssText='display:none;position:absolute;z-index:1240;right:12px;top:calc(76px + env(safe-area-inset-top));background:#d93025;color:#fff;border-radius:16px;padding:4px 10px;font-size:13px;font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.4)';b.onclick=recPanel;document.body.appendChild(b);
+  setInterval(()=>{const on=FREC.on||!!(nav&&nav.rec);b.style.display=on?'block':'none';if(on)b.textContent='⏺ REC'+(FREC.on?' '+FREC.km.toFixed(1)+' km':'')},2000)})();
+GUIDE[6].i.push(['⏺','യാത്ര റെക്കോർഡ് ചെയ്യൽ','Recording trips','യാത്രകൾ സ്വയം റെക്കോർഡ് ആകില്ല. നാവിഗേഷൻ ബാറിലെ ⏺ അമർത്തുക, അല്ലെങ്കിൽ "റെക്കോർഡ്" ചിപ്പിൽ ▶️ തുടങ്ങൂ (നാവിഗേഷൻ ഇല്ലാതെയും). "റെക്കോർഡ് ചെയ്യൂ" / "റെക്കോർഡ് നിർത്തൂ" എന്ന് പറഞ്ഞും ചെയ്യാം. സ്വയം റെക്കോർഡ് ചെയ്യണമെങ്കിൽ ആ പാനലിൽ ഓട്ടോ ഓൺ ചെയ്യാം.','Trips are not recorded automatically. Tap ⏺ in the navigation bar, or start from the "Record" chip (works without navigation). You can also say "start recording" / "stop recording". Turn on Automatic in that panel if you want every trip saved.']);
 
 /* ====================== search box & suggestions ====================== */
 let sgT=null,sgSeq=0;
