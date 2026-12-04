@@ -691,6 +691,7 @@ async function geocodeCascade(q){
 }
 async function resolvePlace(alts){
   for(const raw of alts.slice(0,3)){
+    const spl=savedFromText(raw);if(spl)return{list:[spl]};
     const it=extractQuery(raw);
     if(it.cat)return{cat:it.cat};
     if(!it.q)continue;
@@ -960,7 +961,7 @@ async function startNav(sim){
 function stopNav(silent){
   if(simT){clearInterval(simT);simT=null}
   try{wake&&wake.release()}catch(e){}wake=null;
-  const was=!!nav;nav=null;muted=false;$('nbMute').textContent='🔊';if(was)navCleanup();
+  const was=!!nav;if(was){try{logTrip(nav)}catch(e){}}nav=null;muted=false;$('nbMute').textContent='🔊';if(was)navCleanup();
   if(was){startWatch(false);setMe(cur?cur.lat:0,cur?cur.lon:0,null)}
   if(was&&!silent){stopTTS();speak(SP().stopped)}
   if(was){clearRoutes();if(routes.length&&!silent){drawRoutes();renderRoutes();setView('routes')}else setView('home')}
@@ -1141,6 +1142,7 @@ function navTick(lat,lon,spd){
 }
 function navInit(){
   camLayer.clearLayers();$('lim').style.display='none';$('spdV').textContent='–';
+  if(nav)nav.t0=Date.now();
   navRouteChanged();
   if(opts.agent&&SR)agentStart();
   renderOpts();
@@ -1289,6 +1291,8 @@ function understand(alts,force){
   if(any(/എത്ര ?(ദൂരം|സമയം|കിലോമീറ്റർ|നേരം)|ബാക്കി|എപ്പോൾ എത്തും|എത്താൻ എത്ര|how (far|long)|\beta\b|remaining|when (will|do) we arrive|كم باقي|متى نصل/))return{t:'status'};
   if(any(/(സ്പീഡ്|വേഗത|speed|سرعة)/)&&any(/എത്ര|how fast|what'?s|what is|كم/))return{t:'speed'};
   if(any(/മുന്നിൽ (എന്തൊക്കെ|എന്താ)|മുന്നോട്ട് എന്തൊക്കെ|what'?s ahead|what is ahead|ahead of us|ما أمامنا/))return{t:'ahead'};
+  if(any(/നമസ്ക|നിസ്ക|ബാങ്ക്|prayer|salah|salat|adhan|azan|صلاة|أذان/)&&any(/സമയം|എപ്പോ|അടുത്ത|time|when|next|متى|موعد|القادمة|التالية/))return{t:'prayer'};
+  if(any(/കാലാവസ്ഥ|മഴ|weather|rain|طقس|مطر/)&&(force||wake||any(QRE)))return{t:'weather'};
   let cat=null;for(const c in CATRE){if(any(CATRE[c])){cat=c;break}}
   let cuis=null;for(const k in CUIS){if(any(CUIS[k])){cuis=k;break}}
   if(!cat&&cuis)cat='food';
@@ -1297,9 +1301,11 @@ function understand(alts,force){
   return null;
 }
 async function agentDo(it){
-  if(!nav&&it.t!=='unk')return;
+  if(!nav&&!['unk','prayer','weather'].includes(it.t))return;
   const P=SP();
   switch(it.t){
+    case 'prayer':await prayerFlow(true);break;
+    case 'weather':await weatherFlow();break;
     case 'repeat':repeatInstr();break;
     case 'stop':stopNav(false);break;
     case 'report':if(addReport(it.type))say(P.reported(T[spokenLang()].ui.rep[it.type]));break;
@@ -1481,6 +1487,102 @@ $('btnLive').onclick=()=>{const p=$('livePanel');if(p.style.display==='block'){p
 applyTraffic();applyGibs();drawReports();
 (function(){const q=new URLSearchParams(location.search).get('live');if(q&&/^[a-z0-9]{6,32}$/i.test(q))startViewer(q);else setTimeout(liveSubscribeAround,2500)})();
 
+
+/* ====================== EXTRAS: saved places, prayer times, car, trips, weather ====================== */
+const XI={ml:0,en:1,ar:2};
+const X=a=>a[XI[spokenLang()]||0];
+const XCH=[
+ {id:'home',ic:'🏠',l:['വീട്','Home','المنزل']},
+ {id:'office',ic:'🏢',l:['ഓഫീസ്','Office','العمل']},
+ {id:'pray',ic:'🕌',l:['നമസ്കാരം','Prayer','الصلاة']},
+ {id:'car',ic:'🅿️',l:['എൻ്റെ വണ്ടി','My car','سيارتي']},
+ {id:'trips',ic:'🚗',l:['യാത്രകൾ','Trips','رحلاتي']}];
+const getPl=k=>{try{return JSON.parse(LS.get('pl_'+k)||'null')}catch(e){return null}};
+async function savePl(k){
+  const p=await getPos();if(!p){sayInfo(SP().noGps,'⚠️');return}
+  const c=XCH.find(x=>x.id===k);
+  LS.set('pl_'+k,JSON.stringify({lat:p.lat,lon:p.lon,name:c.l[XI[spokenLang()]||0],sub:''}));
+  const m=k==='car'?X(['വണ്ടി പാർക്ക് ചെയ്ത സ്ഥലം സേവ് ചെയ്തു','Car location saved','تم حفظ موقع السيارة']):X(['ഇപ്പോഴത്തെ സ്ഥലം "'+c.l[0]+'" ആയി സേവ് ചെയ്തു','Current location saved as '+c.l[1],'تم حفظ الموقع الحالي'])
+  sayInfo(c.ic+' '+m,c.ic,3500);try{speak(m)}catch(e){}
+}
+function savedFromText(t){
+  t=(t||'').toLowerCase();if(t.length>40)return null;let k=null;
+  if(/വീട്|home|البيت|المنزل/.test(t))k='home';
+  else if(/ഓഫീസ്|office|المكتب|العمل/.test(t))k='office';
+  else if(/വണ്ടി|പാർക്കിങ്|\bcar\b|parking|سيارت|موقف/.test(t))k='car';
+  return k?getPl(k):null;
+}
+async function xChip(id,long){
+  hideSuggest();
+  if(id==='pray')return prayerFlow(true);
+  if(id==='trips')return showTrips();
+  const have=getPl(id);
+  if(long||!have){await savePl(id);return}
+  const my=++flow;goTo(have,[have],false,my);
+}
+/* prayer times: free Aladhan API (Umm al-Qura) */
+const PRC={};
+const PNAME={Fajr:['സുബ്ഹി','Fajr','الفجر'],Dhuhr:['ളുഹ്ർ','Dhuhr','الظهر'],Asr:['അസർ','Asr','العصر'],Maghrib:['മഗ്രിബ്','Maghrib','المغرب'],Isha:['ഇശാ','Isha','العشاء']};
+async function nextPrayer(){
+  const p=(await getPos())||{lat:21.5433,lon:39.1728};
+  const d=new Date(),pad=n=>String(n).padStart(2,'0');
+  const ds=pad(d.getDate())+'-'+pad(d.getMonth()+1)+'-'+d.getFullYear(),key=ds+p.lat.toFixed(1)+p.lon.toFixed(1);
+  let t=PRC[key];
+  if(!t){const j=await fetchJSON(`https://api.aladhan.com/v1/timings/${ds}?latitude=${p.lat}&longitude=${p.lon}&method=4`,7000);t=j.data.timings;PRC[key]=t}
+  const now=d.getHours()*60+d.getMinutes(),hm=n=>{const [h,m]=t[n].split(':').map(Number);return h*60+m};
+  for(const n of Object.keys(PNAME)){const mm=hm(n);if(mm>now)return{n,time:t[n].slice(0,5),diff:mm-now}}
+  return{n:'Fajr',time:t.Fajr.slice(0,5),diff:hm('Fajr')+1440-now};
+}
+function durTxt(m){const h=Math.floor(m/60),r=m%60;return h?X([h+' മണിക്കൂർ '+(r?r+' മിനിറ്റ് ':''),h+' h '+(r?r+' min ':''),h+' ساعة '+(r?r+' دقيقة ':'')]):X([m+' മിനിറ്റ് ',m+' min ',m+' دقيقة '])}
+async function prayerFlow(talk){
+  sayInfo(U().searching,'🕌',0);
+  let r;try{r=await nextPrayer()}catch(e){sayInfo('');sayInfo(X(['നമസ്കാര സമയം കിട്ടിയില്ല (നെറ്റ് നോക്കൂ)','Could not get prayer times','تعذر جلب أوقات الصلاة']),'⚠️',4000);return}
+  const nm=PNAME[r.n][XI[spokenLang()]||0];
+  const txt=X(['അടുത്ത നമസ്കാരം '+nm+', സമയം '+r.time+'. '+durTxt(r.diff)+'കഴിഞ്ഞ്.','Next prayer is '+nm+' at '+r.time+', in '+durTxt(r.diff),'الصلاة القادمة '+nm+' الساعة '+r.time+'، بعد '+durTxt(r.diff)]);
+  sayInfo('🕌 '+txt,'🕌',6000);
+  if(talk){await speak(txt)}
+  if(nav){try{await handlePoi({t:'poi',cat:'mosque',mode:'along'})}catch(e){}}
+  else{const my=++flow;nearbyFlow('mosque',false,my)}
+}
+/* weather (Open-Meteo, free) */
+const WCODE=c=>c===0?['തെളിഞ്ഞ ആകാശം','clear sky','سماء صافية']:c<=3?['ഭാഗികമായി മേഘാവൃതം','partly cloudy','غائم جزئياً']:(c===45||c===48)?['മൂടൽമഞ്ഞ്','fog','ضباب']:c<=57?['ചാറ്റൽ മഴ','drizzle','رذاذ']:c<=67?['മഴ','rain','مطر']:c<=77?['മഞ്ഞ്','snow','ثلج']:c<=82?['ശക്തമായ മഴ','rain showers','زخات مطر']:['ഇടിമിന്നലോടു കൂടിയ മഴ','thunderstorm','عاصفة رعدية'];
+async function wx(lat,lon){
+  const j=await fetchJSON(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,wind_speed_10m&hourly=visibility&forecast_hours=1&timezone=auto`,6000);
+  const c=j.current;return{t:Math.round(c.temperature_2m),code:c.weather_code,w:Math.round(c.wind_speed_10m),vis:j.hourly&&j.hourly.visibility?j.hourly.visibility[0]:null};
+}
+async function weatherFlow(){
+  const p=await getPos();if(!p){say(SP().noGps);return}
+  let e=null;if(nav&&nav.route){const c=nav.route.coords[nav.route.coords.length-1];e={lat:c[0],lon:c[1]}}else if(dest)e=dest;
+  sayInfo(U().searching,'🌦️',0);
+  try{
+    const a=await wx(p.lat,p.lon),b=e?await wx(e.lat,e.lon):null;
+    const L=(w,where)=>X([where+' '+w.t+' ഡിഗ്രി, '+WCODE(w.code)[0]+', കാറ്റ് '+w.w+' കി.മീ/മണിക്കൂർ.','At '+where+': '+w.t+' degrees, '+WCODE(w.code)[1]+', wind '+w.w+' km/h.','في '+where+': '+w.t+' درجة، '+WCODE(w.code)[2]+'، الرياح '+w.w+' كم/س.']);
+    let t=L(a,X(['ഇവിടെ','here','هنا']));
+    if(b)t+=' '+L(b,X(['ലക്ഷ്യസ്ഥാനത്ത്','the destination','الوجهة']));
+    if((a.vis!=null&&a.vis<2000)||(b&&b.vis!=null&&b.vis<2000))t+=' '+X(['ദൃശ്യത കുറവാണ്, പൊടിക്കാറ്റ്/മൂടൽ സാധ്യത, ശ്രദ്ധിക്കുക.','Low visibility, possible dust or fog, drive carefully.','الرؤية منخفضة، احذر.']);
+    sayInfo('');await speak(t);sayInfo('🌦️ '+t,'🌦️',6000);
+  }catch(err){sayInfo('');sayInfo(X(['കാലാവസ്ഥ കിട്ടിയില്ല','Weather unavailable','تعذر جلب الطقس']),'⚠️',3000)}
+}
+/* trip log (stored on this phone) */
+function logTrip(n){
+  if(!n||!n.s||n.s<300)return;
+  let a=[];try{a=JSON.parse(LS.get('trips')||'[]')}catch(e){}
+  a.push({t:n.t0||Date.now(),to:(dest&&dest.name)||'',km:+(n.s/1000).toFixed(1),min:Math.round((Date.now()-(n.t0||Date.now()))/60000)});
+  LS.set('trips',JSON.stringify(a.slice(-100)));
+}
+function showTrips(){
+  let a=[];try{a=JSON.parse(LS.get('trips')||'[]')}catch(e){}
+  const p=$('livePanel');
+  const tot=a.reduce((x,y)=>x+y.km,0),mins=a.reduce((x,y)=>x+y.min,0);
+  p.innerHTML=`<h3>🚗 ${X(['എൻ്റെ യാത്രകൾ','My trips','رحلاتي'])}</h3>`+
+   (a.length?`<div class="lr"><b>${X(['ആകെ','Total','المجموع'])}: ${tot.toFixed(1)} km · ${Math.floor(mins/60)}h ${mins%60}m<small>${a.length} ${X(['യാത്രകൾ','trips','رحلات'])}</small></b></div>`+a.slice(-10).reverse().map(t=>`<div class="lr"><b>${esc(t.to||'—')}<small>${new Date(t.t).toLocaleString([],{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}</small></b><span>${t.km} km · ${t.min} min</span></div>`).join('')
+   :`<div class="lr"><b>${X(['ഇതുവരെ യാത്രകളില്ല. നാവിഗേഷൻ തുടങ്ങി നിർത്തിയാൽ ഇവിടെ സേവ് ആകും.','No trips yet. They are saved after you navigate.','لا توجد رحلات بعد'])}</b></div>`)+
+   `<div class="lr"><button class="lb" id="trClr">🗑️ ${X(['മായ്ക്കുക','Clear','مسح'])}</button><b></b><button class="lb" id="trX">✕</button></div>`;
+  p.style.display='block';
+  $('trX').onclick=()=>{p.style.display='none'};
+  $('trClr').onclick=()=>{LS.set('trips','[]');showTrips()};
+}
+
 /* ====================== search box & suggestions ====================== */
 let sgT=null,sgSeq=0;
 function hideSuggest(){$('suggest').style.display='none';$('suggest').innerHTML=''}
@@ -1521,7 +1623,13 @@ $('btnLoc').onclick=async()=>{
 map.on('dragstart',()=>{follow=false});
 function renderChips(){
   $('chips').innerHTML=CHIPS.map(c=>`<button class="chip" data-c="${c}">${CATS[c].ic} ${U().cats[c]}</button>`).join('');
-  document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{const my=++flow;hideSuggest();nearbyFlow(b.dataset.c,false,my)});
+  $('chips').insertAdjacentHTML('afterbegin',XCH.map(c=>`<button class="chip xc" data-x="${c.id}">${c.ic} ${c.l[lang==='en'?1:lang==='ar'?2:0]}</button>`).join(''));
+  document.querySelectorAll('.chip:not(.xc)').forEach(b=>b.onclick=()=>{const my=++flow;hideSuggest();nearbyFlow(b.dataset.c,false,my)});
+  document.querySelectorAll('.chip.xc').forEach(b=>{let tm=null,lg=false;
+    b.onpointerdown=()=>{lg=false;tm=setTimeout(()=>{lg=true;xChip(b.dataset.x,true)},650)};
+    const end=()=>clearTimeout(tm);b.onpointerup=end;b.onpointerleave=end;b.onpointercancel=end;
+    b.onclick=()=>{if(!lg)xChip(b.dataset.x,false)};
+  });
 }
 function applyLang(){
   document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
