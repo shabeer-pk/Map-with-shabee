@@ -1382,8 +1382,9 @@ const repLayer=L.layerGroup().addTo(map);
 function ymd(dOff){const d=new Date(Date.now()-dOff*864e5);return d.toISOString().slice(0,10)}
 function applyTraffic(){
   if(LIVE.tLayer){map.removeLayer(LIVE.tLayer);LIVE.tLayer=null}
+  if(LIVE.iLayer){map.removeLayer(LIVE.iLayer);LIVE.iLayer=null}
   const k=LS.get('ttkey');
-  if(LIVE.traffic&&k){LIVE.tLayer=L.tileLayer('https://api.tomtom.com/traffic/map/4/tile/flow/relative/{z}/{x}/{y}.png?key='+encodeURIComponent(k),{maxZoom:18,opacity:.85,zIndex:5,attribution:'Traffic © TomTom'}).addTo(map)}
+  if(LIVE.traffic&&k){LIVE.tLayer=L.tileLayer('https://api.tomtom.com/traffic/map/4/tile/flow/relative/{z}/{x}/{y}.png?key='+encodeURIComponent(k),{maxZoom:18,opacity:.85,zIndex:5,attribution:'Traffic © TomTom'}).addTo(map);LIVE.iLayer=L.tileLayer('https://api.tomtom.com/traffic/map/4/tile/incidents/s1/{z}/{x}/{y}.png?key='+encodeURIComponent(k),{maxZoom:18,opacity:.95,zIndex:6}).addTo(map)}
 }
 function applyGibs(){
   if(LIVE.gLayer){map.removeLayer(LIVE.gLayer);LIVE.gLayer=null}
@@ -1468,7 +1469,7 @@ function startViewer(id){
 function renderLive(){
   const p=$('livePanel'),k=LS.get('ttkey');
   p.innerHTML=`<h3>🔴 ലൈവ് മാപ്പ്</h3>
-  <div class="lr"><b>🚦 ലൈവ് ട്രാഫിക്<small>${k?'TomTom key സേവ് ചെയ്തിട്ടുണ്ട്':'സൗജന്യ TomTom key വേണം (ഒരു തവണ)'}</small></b><button class="lb ${LIVE.traffic&&k?'on':''}" id="lvTr">${LIVE.traffic&&k?'ON':'OFF'}</button></div>
+  <div class="lr"><b>🚦 ലൈവ് ട്രാഫിക് + റോഡ് പണി/അപകടം<small>${k?'TomTom key സേവ് ചെയ്തിട്ടുണ്ട്':'സൗജന്യ TomTom key വേണം (ഒരു തവണ)'}</small></b><button class="lb ${LIVE.traffic&&k?'on':''}" id="lvTr">${LIVE.traffic&&k?'ON':'OFF'}</button></div>
   <div class="lr"><b>🛰️ ലൈവ് സാറ്റലൈറ്റ്<small>NASA ഇന്നലത്തെ ചിത്രം (ദിവസവും പുതുക്കും, zoom കുറഞ്ഞ നിലയിൽ)</small></b><button class="lb ${LIVE.gibs?'on':''}" id="lvSat">${LIVE.gibs?'ON':'OFF'}</button></div>
   <div class="lr"><b>👥 എല്ലാവരുടെയും റിപ്പോർട്ടുകൾ<small>പോലീസ്/ക്യാമറ/അപകടം മറ്റുള്ളവർ അയച്ചത് കിട്ടും, നിങ്ങളുടേതും പോകും</small></b><button class="lb ${LIVE.comm?'on':''}" id="lvCm">${LIVE.comm?'ON':'OFF'}</button></div>
   <div class="lr"><b>📍 എൻ്റെ ലൈവ് ലൊക്കേഷൻ ഷെയർ<small>${LIVE.shareOn?shareLink():'ലിങ്ക് അയച്ചാൽ അവർക്ക് മാപ്പിൽ തത്സമയം കാണാം'}</small></b><button class="lb ${LIVE.shareOn?'on':''}" id="lvSh">${LIVE.shareOn?'STOP':'START'}</button></div>
