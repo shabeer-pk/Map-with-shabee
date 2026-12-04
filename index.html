@@ -631,8 +631,10 @@ const TILES={
 const ttBase=()=>{const k=LS.get('ttkey');return k?L.tileLayer('https://api.tomtom.com/map/1/tile/basic/main/{z}/{x}/{y}.png?key='+encodeURIComponent(k),{maxZoom:20,attribution:'© TomTom'}):null};
 TILES.tt=ttBase()||L.layerGroup();
 const MODES=['map','sat','s2','tt'];
+const LABELS=L.layerGroup([L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,zIndex:9,attribution:'Labels © Esri'}),L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,zIndex:8})]);
+function syncLabels(){if(tileMode==='sat'||tileMode==='s2'){if(!map.hasLayer(LABELS))LABELS.addTo(map)}else if(map.hasLayer(LABELS))map.removeLayer(LABELS)}
 let tileMode=MODES.includes(LS.get('tiles'))?LS.get('tiles'):'map';if(tileMode==='tt'&&!LS.get('ttkey'))tileMode='map';
-TILES[tileMode].addTo(map);
+TILES[tileMode].addTo(map);syncLabels();
 const ACC={blue:['#1a73e8','#8ab4f8'],teal:['#0d9488','#2dd4bf'],violet:['#7c3aed','#a78bfa'],orange:['#ea580c','#fb923c']};
 function themeIsDark(){if((LS.get('ui')||'classic')==='dash')return true;const m=LS.get('theme')||'auto';if(m==='dark')return true;if(m==='light')return false;
   const d=new Date(),h=d.getHours()+d.getMinutes()/60;return h>=18||h<5.5}
@@ -646,7 +648,7 @@ const lyIc=m=>({map:'🛰️',sat:'🛰️²',s2:'🛰️³',tt:'🗺️'}[m]);
 $('btnLayer').onclick=()=>{
   let nx=MODES[(MODES.indexOf(tileMode)+1)%4];
   if(nx==='tt'){let k=LS.get('ttkey');if(!k){k=prompt('പുതിയ കെട്ടിടങ്ങളുള്ള TomTom മാപ്പിന് സൗജന്യ key പേസ്റ്റ് ചെയ്യൂ (developer.tomtom.com → Keys). വേണ്ടെങ്കിൽ Cancel');if(k){LS.set('ttkey',k.trim());TILES.tt=ttBase()}}if(!LS.get('ttkey'))nx='map';else if(!TILES.tt.setUrl)TILES.tt=ttBase()}
-  map.removeLayer(TILES[tileMode]);tileMode=nx;TILES[tileMode].addTo(map);LS.set('tiles',tileMode);$('btnLayer').textContent=lyIc(tileMode);try{sayInfo(modeMsg[tileMode],'🛰️',2500)}catch(e){}};
+  map.removeLayer(TILES[tileMode]);tileMode=nx;TILES[tileMode].addTo(map);syncLabels();LS.set('tiles',tileMode);$('btnLayer').textContent=lyIc(tileMode);try{sayInfo(modeMsg[tileMode],'🛰️',2500)}catch(e){}};
 $('btnLayer').textContent=lyIc(tileMode);
 
 const meIcon=L.divIcon({className:'',html:'<div class="mePulse"></div><div class="meCar"><svg class="carSvg" viewBox="0 0 40 84" width="40" height="84" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="cb" x1="0" x2="1"><stop offset="0" stop-color="#0b57d0"/><stop offset=".5" stop-color="#4c8df6"/><stop offset="1" stop-color="#0b57d0"/></linearGradient><linearGradient id="cg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fd0ff"/><stop offset="1" stop-color="#1b2a41"/></linearGradient><linearGradient id="cr" x1="0" x2="1"><stop offset="0" stop-color="#2f6fe0"/><stop offset=".5" stop-color="#8ab6ff"/><stop offset="1" stop-color="#2f6fe0"/></linearGradient></defs><ellipse cx="22" cy="46" rx="17" ry="38" fill="rgba(0,0,0,.28)"/><rect x="1" y="14" width="6" height="14" rx="3" fill="#111"/><rect x="33" y="14" width="6" height="14" rx="3" fill="#111"/><rect x="1" y="56" width="6" height="14" rx="3" fill="#111"/><rect x="33" y="56" width="6" height="14" rx="3" fill="#111"/><path d="M8 8 Q20 0 32 8 L35 22 L35 66 L33 76 Q20 82 7 76 L5 66 L5 22 Z" fill="url(#cb)" stroke="#fff" stroke-width="1.4"/><path d="M10 22 Q20 17 30 22 L28 31 L12 31 Z" fill="url(#cg)"/><rect x="10" y="31" width="20" height="30" rx="3" fill="url(#cr)"/><path d="M12 61 L28 61 L30 68 Q20 72 10 68 Z" fill="url(#cg)"/><rect x="2" y="9" width="5" height="3" rx="1.5" fill="#fff6c2"/><rect x="33" y="9" width="5" height="3" rx="1.5" fill="#fff6c2"/><rect x="8" y="76" width="6" height="2.5" rx="1" fill="#ff3b30"/><rect x="26" y="76" width="6" height="2.5" rx="1" fill="#ff3b30"/><text x="20" y="46" transform="rotate(-90 20 46)" text-anchor="middle" dominant-baseline="central" font-family="Arial,Helvetica,sans-serif" font-weight="800" font-size="7.5" letter-spacing=".6" fill="#fff" stroke="#0b3a8a" stroke-width=".35">SHABEE</text></svg></div>',iconSize:[44,44],iconAnchor:[22,22]});
@@ -1479,7 +1481,7 @@ $('repAcc').onclick=()=>{if(addReport('accident'))say(SP().reported(T[spokenLang
 
 
 /* ====================== LIVE: traffic, satellite, shared reports, location share ====================== */
-const APP_VERSION='v3.1 · 04 Dec 2026 · build 24';
+const APP_VERSION='v3.1 · 04 Dec 2026 · build 25';
 $('verTag').textContent=APP_VERSION;$('verTag').style.pointerEvents='auto';$('verTag').onclick=()=>openGuide();
 async function forceUpdate(){try{const rs=await navigator.serviceWorker.getRegistrations();for(const x of rs)await x.unregister();const ks=await caches.keys();for(const k of ks)await caches.delete(k)}catch(e){}location.href=location.pathname+'?u='+Date.now()}
 const NTFY='https://ntfy.sh/';
@@ -1505,7 +1507,7 @@ function applyCloud(){
   if(!LIVE.cloud)return;
   const lay=(CLOUDS[LIVE.cloudMode]||CLOUDS.rgb)[0];
   try{
-    LIVE.cLayer=L.tileLayer.wms('https://view.eumetsat.int/geoserver/wms',{layers:lay,format:'image/png',transparent:true,version:'1.3.0',opacity:.6,zIndex:4,maxZoom:19,attribution:'Clouds © EUMETSAT'}).addTo(map);
+    LIVE.cLayer=L.tileLayer.wms('https://view.eumetsat.int/geoserver/wms',{layers:lay,format:'image/png',transparent:true,version:'1.3.0',opacity:.45,zIndex:4,maxZoom:19,attribution:'Clouds © EUMETSAT'}).addTo(map);
     LIVE.cLayer.on('tileerror',()=>{LIVE.cErr=(LIVE.cErr||0)+1;if(LIVE.cErr===6)say('മേഘചിത്രം ഇപ്പോൾ കിട്ടുന്നില്ല')});
     LIVE.cErr=0;
     LIVE.cTimer=setInterval(()=>{if(LIVE.cLayer)LIVE.cLayer.setParams({_t:Date.now()})},600000);
@@ -2041,7 +2043,7 @@ async function ctlDo(c){
     case 'tips':opts.tips=c.v;LS.set('tips',c.v?'1':'0');renderOpts();return ok(X([c.v?'ടിപ്സ് ഓൺ':'ടിപ്സ് ഓഫ്',c.v?'Tips on':'Tips off','تم']));
     case 'avoid':{LS.set('avoid',c.v);await ok(X([c.v==='toll'?'ടോൾ ഒഴിവാക്കി റൂട്ട് നോക്കുന്നു':'ഹൈവേ ഒഴിവാക്കി റൂട്ട് നോക്കുന്നു','Avoiding '+c.v,'تم']));if(dest&&!nav){const my=++flow;await goTo(dest,[dest],false,my,true);if(routes.avoidOk===false)say(X(['ഈ സൗജന്യ സെർവർ അത് പിന്തുണയ്ക്കുന്നില്ല, സാധാരണ റൂട്ട് കാണിച്ചു','Not supported by the free server, showing normal route','غير مدعوم']))}return}
     case 'scenic':return scenicFlow();
-    case 'tiles':if(tileMode!==c.v){map.removeLayer(TILES[tileMode]);tileMode=c.v;TILES[tileMode].addTo(map);LS.set('tiles',tileMode);$('btnLayer').textContent=lyIc(tileMode)}return ok(c.v==='sat'?X(['സാറ്റലൈറ്റ് കാണിക്കുന്നു','Satellite view','عرض القمر الصناعي']):X(['സാധാരണ മാപ്പ്','Normal map','الخريطة']));
+    case 'tiles':if(tileMode!==c.v){map.removeLayer(TILES[tileMode]);tileMode=c.v;TILES[tileMode].addTo(map);syncLabels();LS.set('tiles',tileMode);$('btnLayer').textContent=lyIc(tileMode)}return ok(c.v==='sat'?X(['സാറ്റലൈറ്റ് കാണിക്കുന്നു','Satellite view','عرض القمر الصناعي']):X(['സാധാരണ മാപ്പ്','Normal map','الخريطة']));
     case 'traffic':LIVE.traffic=c.v;LS.set('traffic',c.v?'1':'0');if(c.v&&!LS.get('ttkey'))return ok(X(['ട്രാഫിക്കിന് TomTom key വേണം, 🔴 ബട്ടണിൽ ചേർക്കൂ','Traffic needs a TomTom key','يلزم مفتاح TomTom']));applyTraffic();return ok(c.v?X(['ട്രാഫിക് കാണിക്കുന്നു','Traffic on','تم']):X(['ട്രാഫിക് ഓഫ്','Traffic off','تم']));
     case 'cloud':LIVE.cloud=c.v;LS.set('cloud',c.v?'1':'0');applyCloud();return ok(c.v?X(['ലൈവ് മേഘചിത്രം കാണിക്കുന്നു','Cloud imagery on','تم']):X(['മേഘചിത്രം ഓഫ്','Cloud imagery off','تم']));
     case 'zoom':map.setZoom(map.getZoom()+c.v);return;
