@@ -135,6 +135,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 <div id="say"><i id="sayIc">🎤</i><span id="sayTx"></span></div>
 
 <div id="fabs">
+  <button class="fab" id="btnSos" aria-label="sos" style="background:#d93025;font-size:15px;font-weight:700;color:#fff">SOS</button>
   <button class="fab" id="btnLive" aria-label="live">🔴</button>
   <button class="fab" id="btnLayer" aria-label="layers">🛰️</button>
   <button class="fab" id="btnLoc" aria-label="my location">◎</button>
@@ -757,15 +758,17 @@ function showResults(cat,list){
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 /* ====================== routing (OSRM) ====================== */
+let STOPS=[];
 function parseRoute(r){
-  const steps=r.legs[0].steps,by={};
+  const nl=r.legs.length;
+  const steps=[].concat(...r.legs.map((lg,i)=>lg.steps.map(st=>(i<nl-1&&st.maneuver.type==='arrive')?Object.assign({},st,{maneuver:Object.assign({},st.maneuver,{type:'waypoint',modifier:'straight'})}):st))),by={};
   steps.forEach(s=>{const n=s.name||s.ref;if(n&&s.maneuver.type!=='arrive')by[n]=(by[n]||0)+s.distance});
   const via=Object.entries(by).sort((a,b)=>b[1]-a[1]).slice(0,2).map(x=>x[0]);
   const coords=r.geometry.coordinates.map(c=>[c[1],c[0]]);const cum=[0];for(let i=1;i<coords.length;i++)cum.push(cum[i-1]+hav(coords[i-1],coords[i]));
   return{coords,cum,dist:r.distance,dur:r.duration,steps,via};
 }
 async function fetchRoutes(a,b,alts){
-  const base=`https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}`;
+  const base='https://router.project-osrm.org/route/v1/driving/'+[a].concat(STOPS,[b]).map(p=>p.lon+','+p.lat).join(';');
   const tryF=async ex=>{
     const q=n=>`?alternatives=${n}&steps=true&overview=full&geometries=geojson`+(ex?`&exclude=${ex}`:'');
     let j;
@@ -821,15 +824,15 @@ function drawRoutes(){
   });
 }
 function renderRoutes(){
-  const u=U();
-  $('sheet').innerHTML=`<div class="grab"></div><div class="dh"><div><b>${esc(dest.name)}</b><small>${esc(dest.sub||'')}</small></div><button id="shX">✕</button></div><div id="wxMini" style="padding:2px 4px 6px;font-size:14px;cursor:pointer">🌦️ …</div>`+
+  const u=U();drawStops();
+  $('sheet').innerHTML=`<div class="grab"></div><div class="dh"><div><b>${esc(dest.name)}</b><small>${esc(dest.sub||'')}</small></div><button id="shX">✕</button></div><div id="wxMini" style="padding:2px 4px 6px;font-size:14px;cursor:pointer">🌦️ …</div>`+(STOPS.length?`<div style="padding:0 4px 6px;font-size:13px;color:var(--mut)">📍 ${STOPS.map((p,i)=>(i+1)+'. '+esc(p.name)).join(' → ')}</div>`:'')+
     (candList.length>1?`<div id="alts">${candList.map((c,i)=>`<button data-i="${i}">${esc(c.name)}${c.sub?' · '+esc(c.sub.split(',')[0]):''}</button>`).join('')}</div>`:'')+
     routes.map((r,i)=>{
       const tag=routes.length>1?(i===routes.fastest?u.fast:(i===routes.shortest?u.short:'')):'';
       return `<div class="rc ${i===selIdx?'sel':''}" data-i="${i}"><div class="tm">${fmtT(r.dur)}</div><div class="t">${fmtD(r.dist)}<span>${r.via.length?u.via+' '+esc(r.via.join(', ')):''}</span></div>${tag?`<em>${tag}</em>`:''}</div>`;
     }).join('')+
-    `<div class="actions" style="flex-wrap:wrap"><button class="ghost" id="btnFav">⭐ ${X(['സേവ്','Save','حفظ'])}</button><button class="ghost" id="btnAvoid">🚫 ${avoidLbl()}</button><button class="ghost" id="btnFuel">⛽ ${X(['ഇന്ധനം','Fuel','وقود'])}</button><button class="ghost" id="btnOff">📥 ${X(['ഓഫ്‌ലൈൻ','Offline','دون اتصال'])}</button>${routes.length>1?`<button class="ghost" id="btnScenic">🌅 ${X(['മനോഹരം','Scenic','أجمل'])}</button>`:''}</div><div class="actions"><button class="ghost" id="btnWx">🌦️ ${X(['കാലാവസ്ഥ','Weather','الطقس'])}</button><button class="ghost" id="btnInfo">ℹ️ ${X(['വിവരങ്ങൾ','Info','معلومات'])}</button></div><div class="actions"><button class="pri" id="btnStart">➤ ${u.start}</button><button class="ghost" id="btnDemo">${u.demo}</button></div>`;
-  $('btnFav').onclick=()=>saveFav();$('btnAvoid').onclick=cycleAvoid;$('btnFuel').onclick=setFuel;$('btnOff').onclick=saveOffline;if($('btnScenic'))$('btnScenic').onclick=scenicFlow;$('btnWx').onclick=showWeather;$('btnInfo').onclick=()=>placeInfo(dest);wxMini();
+    `<div class="actions" style="flex-wrap:wrap"><button class="ghost" id="btnStop">➕ ${X(['സ്റ്റോപ്പ്','Stop','محطة'])}${STOPS.length?' ('+STOPS.length+')':''}</button><button class="ghost" id="btnFav">⭐ ${X(['സേവ്','Save','حفظ'])}</button><button class="ghost" id="btnAvoid">🚫 ${avoidLbl()}</button><button class="ghost" id="btnFuel">⛽ ${X(['ഇന്ധനം','Fuel','وقود'])}</button><button class="ghost" id="btnOff">📥 ${X(['ഓഫ്‌ലൈൻ','Offline','دون اتصال'])}</button>${routes.length>1?`<button class="ghost" id="btnScenic">🌅 ${X(['മനോഹരം','Scenic','أجمل'])}</button>`:''}</div><div class="actions"><button class="ghost" id="btnWx">🌦️ ${X(['കാലാവസ്ഥ','Weather','الطقس'])}</button><button class="ghost" id="btnInfo">ℹ️ ${X(['വിവരങ്ങൾ','Info','معلومات'])}</button></div><div class="actions"><button class="pri" id="btnStart">➤ ${u.start}</button><button class="ghost" id="btnDemo">${u.demo}</button></div>`;
+  $('btnStop').onclick=stopsPanel;$('btnFav').onclick=()=>saveFav();$('btnAvoid').onclick=cycleAvoid;$('btnFuel').onclick=setFuel;$('btnOff').onclick=saveOffline;if($('btnScenic'))$('btnScenic').onclick=scenicFlow;$('btnWx').onclick=showWeather;$('btnInfo').onclick=()=>placeInfo(dest);wxMini();
   $('shX').onclick=closeSheet;
   document.querySelectorAll('.rc').forEach(e=>e.onclick=()=>selectRoute(+e.dataset.i,true));
   document.querySelectorAll('#alts button').forEach(b=>b.onclick=()=>{flow++;goTo(candList[+b.dataset.i],candList,false,flow)});
@@ -841,12 +844,13 @@ function selectRoute(i,speakIt){
   if(speakIt){const P=SP();speak(P.chosen(P.ord[i]))}
 }
 function closeSheet(){
-  flow++;wxLayer.clearLayers();clearRoutes();pins.clearLayers();if(destMarker){map.removeLayer(destMarker);destMarker=null}
+  flow++;STOPS=[];drawStops();wxLayer.clearLayers();clearRoutes();pins.clearLayers();if(destMarker){map.removeLayer(destMarker);destMarker=null}
   routes=[];routes.fastest=0;routes.shortest=0;dest=null;setView('home');sayInfo('');
 }
 
 /* ====================== main flow ====================== */
 async function goTo(place,list,voice,my,quiet){
+  if(!dest||Math.abs(dest.lat-place.lat)>1e-6||Math.abs(dest.lon-place.lon)>1e-6)STOPS=[];
   dest=place;candList=list&&list.length>1&&!list[0].d?list.slice(0,5):[];
   $('q').value=place.name;$('clr').style.display='inline-block';hideSuggest();
   pins.clearLayers();clearRoutes();
@@ -943,6 +947,7 @@ const silentStep=s=>{const ty=s.maneuver.type,m=s.maneuver.modifier;return ty===
 function act(L2,st){
   const D=T[L2].p.dir,m=st.maneuver,ty=m.type,mod=m.modifier||'straight';let a;
   if(ty==='arrive')a=D.arrive;
+  else if(ty==='waypoint')a=({ml:'ഇടത്താവളത്തിൽ എത്തി',en:'You have reached your stop',ar:'وصلت إلى المحطة'})[L2]||'stop';
   else if(ty==='depart')a=D.depart;
   else if(ty==='roundabout'||ty==='rotary'||ty==='roundabout turn')a=D.round(m.exit||1);
   else if(ty==='fork'||ty==='off ramp'||ty==='on ramp'||ty==='merge')a=D.keep[mod.includes('left')?'left':mod.includes('right')?'right':'straight'];
@@ -951,7 +956,7 @@ function act(L2,st){
   return a;
 }
 function icon(st){const t=st.maneuver.type,m=st.maneuver.modifier||'';
-  if(t==='arrive')return '🏁';if(t==='roundabout'||t==='rotary')return '⟳';if(m==='uturn')return '↩';
+  if(t==='arrive')return '🏁';if(t==='waypoint')return '📍';if(t==='roundabout'||t==='rotary')return '⟳';if(m==='uturn')return '↩';
   if(m.includes('sharp')&&m.includes('left'))return '↙';if(m.includes('sharp')&&m.includes('right'))return '↘';
   if(m.includes('slight')&&m.includes('left'))return '↖';if(m.includes('slight')&&m.includes('right'))return '↗';
   if(m.includes('left'))return '⬅';if(m.includes('right'))return '➡';return '⬆'}
@@ -1014,7 +1019,7 @@ async function onPos(lat,lon,acc,spd){
     if(d<nav.minD)nav.minD=d;
     const last=st.maneuver.type==='arrive';
     if(last&&d<25){say(SP().arrived);const n=nav;setTimeout(()=>{if(nav===n)stopNav(true)},4000);return}
-    if(!last&&(d<25||(nav.minD<80&&d>nav.minD+25))){nav.k++;nav.far=nav.near=nav.now=false;nav.minD=1e9;continue}
+    if(!last&&(d<25||(nav.minD<80&&d>nav.minD+25))){if(st.maneuver.type==='waypoint'&&d<60&&STOPS.length){STOPS.shift();drawStops()}nav.k++;nav.far=nav.near=nav.now=false;nav.minD=1e9;continue}
     const sl=steps[nav.k-1].distance,P=SP(),L2=spokenLang();
     if(!silentStep(st)){
       const a=act(L2,st);
@@ -1156,6 +1161,7 @@ function navTick(lat,lon,spd){
     if(c.type==='speed'&&c.lim&&nav.kmh!=null&&ds<600&&ds>0&&nav.kmh>c.lim+8&&!c.ov){c.ov=true;say(P.overSpeed(c.lim))}
   }
   $('lim').style.display=lim?'flex':'none';if(lim)$('limV').textContent=lim;
+  try{driveTick(spd,lim)}catch(e){}
   if(opts.tips&&nav.s>=nav.nextTip&&!nav.tipBusy)autoTip();
   try{fuelTick()}catch(e){}
 }
@@ -1399,7 +1405,7 @@ $('repHaz').onclick=()=>{if(addReport('hazard'))say(SP().reported(T[spokenLang()
 
 
 /* ====================== LIVE: traffic, satellite, shared reports, location share ====================== */
-const APP_VERSION='v2.0 · 04 Dec 2026 · build 13';
+const APP_VERSION='v2.1 · 04 Dec 2026 · build 14';
 $('verTag').textContent=APP_VERSION;
 async function forceUpdate(){try{const rs=await navigator.serviceWorker.getRegistrations();for(const x of rs)await x.unregister();const ks=await caches.keys();for(const k of ks)await caches.delete(k)}catch(e){}location.href=location.pathname+'?u='+Date.now()}
 const NTFY='https://ntfy.sh/';
@@ -1464,14 +1470,15 @@ function sharePost(){
   if(!LIVE.shareOn||!cur)return;
   fetch(NTFY+'mwsloc-'+LIVE.shareId,{method:'POST',body:JSON.stringify({lat:+cur.lat.toFixed(6),lon:+cur.lon.toFixed(6),t:Date.now(),n:LS.get('myname')||'',k:nav&&nav.kmh!=null?nav.kmh:null}),keepalive:true}).catch(()=>{});
 }
-function startShare(){
+function startShare(silent){
   if(!LIVE.shareId){LIVE.shareId=rnd(14);LS.set('shareId',LIVE.shareId)}
   if(!LS.get('myname')){const n=prompt('നിങ്ങളുടെ പേര് (ലിങ്ക് കാണുന്നവർക്ക് കാണിക്കും) / Your name');if(n)LS.set('myname',n.slice(0,24))}
   LIVE.shareOn=true;
   if(watchId==null){try{startWatch(true)}catch(e){}}
   sharePost();clearInterval(LIVE.shareT);LIVE.shareT=setInterval(sharePost,12000);
   const link=shareLink();
-  if(navigator.share){navigator.share({title:'Map with Shabee – Live location',text:'എൻ്റെ ലൈവ് ലൊക്കേഷൻ',url:link}).catch(()=>{})}
+  if(silent===true){}
+  else if(navigator.share){navigator.share({title:'Map with Shabee – Live location',text:'എൻ്റെ ലൈവ് ലൊക്കേഷൻ',url:link}).catch(()=>{})}
   else if(navigator.clipboard){navigator.clipboard.writeText(link).catch(()=>{})}
   renderLive();
 }
@@ -1518,6 +1525,7 @@ function renderLive(){
   $('lvGr').onclick=grpPanel;
   $('lvPr').onclick=()=>{opts.pray=!opts.pray;LS.set('prayRoute',opts.pray?'1':'0');renderLive();renderOpts()};
 }
+$('btnSos').onclick=sosPanel;
 $('btnLive').onclick=()=>{const p=$('livePanel');if(p.style.display==='block'){p.style.display='none'}else{renderLive();p.style.display='block'}};
 applyTraffic();applyGibs();drawReports();
 (function(){const q=new URLSearchParams(location.search).get('live');if(q&&/^[a-z0-9]{6,32}$/i.test(q))startViewer(q);else setTimeout(liveSubscribeAround,2500)})();
@@ -1612,7 +1620,8 @@ function logTrip(n){
   if(!n||!n.s||n.s<300)return;
   let a=[];try{a=JSON.parse(LS.get('trips')||'[]')}catch(e){}
   const cs=n.route.coords.slice(0,Math.max(2,(n.pi||0)+1)),stp=Math.max(1,Math.floor(cs.length/140));
-  a.push({t:n.t0||Date.now(),to:(dest&&dest.name)||'',km:+(n.s/1000).toFixed(1),min:Math.round((Date.now()-(n.t0||Date.now()))/60000),pts:cs.filter((_,i)=>i%stp===0).map(c=>[+c[0].toFixed(5),+c[1].toFixed(5)])});
+  a.push({t:n.t0||Date.now(),to:(dest&&dest.name)||'',km:+(n.s/1000).toFixed(1),min:Math.round((Date.now()-(n.t0||Date.now()))/60000),pts:cs.filter((_,i)=>i%stp===0).map(c=>[+c[0].toFixed(5),+c[1].toFixed(5)]),sc:(driveScore(n)||{}).score});
+  {const ds=driveScore(n);if(ds){setTimeout(()=>{const m=X(['ഡ്രൈവിങ് സ്കോർ '+ds.score+' / 100. '+(ds.brake?ds.brake+' തവണ ശക്തമായി ബ്രേക്ക് ചെയ്തു. ':'')+(ds.over>20?'അമിതവേഗത്തിൽ '+ds.over+' സെക്കൻഡ്.':''),'Driving score '+ds.score+' out of 100. '+(ds.brake?ds.brake+' hard brakes. ':'')+(ds.over>20?ds.over+' s over the limit.':''),'تقييم القيادة '+ds.score]);speak(m);sayInfo('⭐ '+m,'⭐',9000)},2500)}}
   LS.set('trips',JSON.stringify(a.slice(-100)));
 }
 function showTrips(){
@@ -1620,7 +1629,7 @@ function showTrips(){
   const p=$('livePanel');
   const tot=a.reduce((x,y)=>x+y.km,0),mins=a.reduce((x,y)=>x+y.min,0);
   p.innerHTML=`<h3>🚗 ${X(['എൻ്റെ യാത്രകൾ','My trips','رحلاتي'])}</h3>`+
-   (a.length?`<div class="lr"><b>${X(['ആകെ','Total','المجموع'])}: ${tot.toFixed(1)} km · ${Math.floor(mins/60)}h ${mins%60}m<small>${a.length} ${X(['യാത്രകൾ','trips','رحلات'])}</small></b></div>`+a.slice(-10).reverse().map(t=>`<div class="lr"><b>${esc(t.to||'—')}<small>${new Date(t.t).toLocaleString([],{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}</small></b><span>${t.km} km · ${t.min} min</span>${t.pts?`<button class="lb" data-img="${a.indexOf(t)}">🖼️</button>`:''}</div>`).join('')
+   (a.length?`<div class="lr"><b>${X(['ആകെ','Total','المجموع'])}: ${tot.toFixed(1)} km · ${Math.floor(mins/60)}h ${mins%60}m<small>${a.length} ${X(['യാത്രകൾ','trips','رحلات'])}</small></b></div>`+a.slice(-10).reverse().map(t=>`<div class="lr"><b>${esc(t.to||'—')}<small>${new Date(t.t).toLocaleString([],{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}</small></b><span>${t.sc?'⭐'+t.sc+' · ':''}${t.km} km · ${t.min} min</span>${t.pts?`<button class="lb" data-img="${a.indexOf(t)}">🖼️</button>`:''}</div>`).join('')
    :`<div class="lr"><b>${X(['ഇതുവരെ യാത്രകളില്ല. നാവിഗേഷൻ തുടങ്ങി നിർത്തിയാൽ ഇവിടെ സേവ് ആകും.','No trips yet. They are saved after you navigate.','لا توجد رحلات بعد'])}</b></div>`)+
    `<div class="lr"><button class="lb" id="trClr">🗑️ ${X(['മായ്ക്കുക','Clear','مسح'])}</button><b></b><button class="lb" id="trX">✕</button></div>`;
   p.style.display='block';
@@ -1897,6 +1906,8 @@ function ctlParse(alts){
   if(hasRe(a,/ഫാമിലി|കുടുംബ.*ലൊക്കേഷൻ|family (group|location)|مجموعة العائلة/))return{a:'family'};
   if(hasRe(a,/(ഇന്ധനം|fuel|وقود).*\d|\d.*(km|കിലോമീറ്റർ|കി\.?മീ).*(ഇന്ധനം|fuel)/)&&num)return{a:'fuel',v:num};
   if(hasRe(a,/നാവിഗേഷൻ തുടങ്ങ|start (navigation|driving|the trip)|ابدأ الملاحة/)&&routes.length)return{a:'startNav'};
+  if(hasRe(a,/\bsos\b|സഹായം വേണം|അപകടം പറ്റി|help me|emergency|النجدة|طوارئ/))return{a:'sos'};
+  if(hasRe(a,/സ്റ്റോപ്പ് ചേർക്ക|ഇടയ്ക്ക്.*(കയറണം|പോകണം)|add (a )?stop|stop (at|by)|\bvia\b|أضف محطة/)&&dest){const q=(alts[0]||'').replace(/സ്റ്റോപ്പ് ചേർക്കൂ?|ഇടയ്ക്ക്|കയറണം|പോകണം|add (a )?stop( at| in)?|stop (at|by)|\bvia\b|أضف محطة/gi,' ').trim();return{a:'addStop',q}}
   const tm=parseTime(a.join(' '));
   if(tm!=null&&hasRe(a,/എത്തണം|എത്തേണ്ട|എത്താൻ|arrive|be there|be at|reach by|get there|أصل/))return{a:'depart',v:tm,ex:parseTime.explicit,raw:alts[0]};
   return null;
@@ -1919,6 +1930,8 @@ async function ctlDo(c){
     case 'saveFav':saveFav(true);return ok(X(['ഇഷ്ടങ്ങളിൽ സേവ് ചെയ്തു','Saved to favourites','تم الحفظ']));
     case 'share':startShare();return ok(X(['ലൊക്കേഷൻ ഷെയർ ലിങ്ക് തയ്യാറാക്കി','Sharing link ready','تم إنشاء الرابط']));
     case 'family':return grpPanel();
+    case 'sos':return sosPanel();
+    case 'addStop':{if(!c.q){stopsPanel();return}const r=await resolvePlace([c.q]);if(r.list&&r.list.length){await addStopPlace(r.list[0]);return ok(X(['സ്റ്റോപ്പ് ചേർത്തു: '+r.list[0].name,'Stop added: '+r.list[0].name,'تمت الإضافة']))}return say(SP().notFound)}
     case 'fuel':LS.set('fuelKm',String(c.v));LS.set('fuelT',String(Date.now()));if(nav)nav.fuel=c.v-nav.s/1000;return ok(X(['ഇന്ധന റേഞ്ച് '+c.v+' കിലോമീറ്റർ ആയി സേവ് ചെയ്തു','Fuel range set to '+c.v+' km','تم حفظ المدى']));
     case 'startNav':return startNav(false);
     case 'depart':return departVoice(c);
@@ -2042,7 +2055,7 @@ function gPost(){
   const moved=GRP.lp?hav([GRP.lp.lat,GRP.lp.lon],[cur.lat,cur.lon]):1e9,now=Date.now();
   if(moved<25&&now-GRP.lt<60000)return;
   GRP.lp={lat:cur.lat,lon:cur.lon};GRP.lt=now;
-  fetch(gTopic(),{method:'POST',body:JSON.stringify({id:GRP.id,n:LS.get('myname')||'?',lat:+cur.lat.toFixed(6),lon:+cur.lon.toFixed(6),t:now,k:nav&&nav.kmh!=null?nav.kmh:null}),keepalive:true}).catch(()=>{});
+  const hm=getPl('home');fetch(gTopic(),{method:'POST',body:JSON.stringify({id:GRP.id,n:LS.get('myname')||'?',lat:+cur.lat.toFixed(6),lon:+cur.lon.toFixed(6),t:now,k:nav&&nav.kmh!=null?nav.kmh:null,h:hm?{lat:+hm.lat.toFixed(5),lon:+hm.lon.toFixed(5)}:null}),keepalive:true}).catch(()=>{});
 }
 function gStart(){
   if(!GRP.code||typeof EventSource==='undefined')return;
@@ -2050,8 +2063,9 @@ function gStart(){
   if(!LS.get('myname')){const n=prompt(X(['നിങ്ങളുടെ പേര് (ഗ്രൂപ്പിൽ കാണിക്കും)','Your name (shown to the group)','اسمك']));if(n)LS.set('myname',n.slice(0,24))}
   try{
     GRP.es=new EventSource(gTopic()+'/sse?since=3m');
-    GRP.es.onmessage=e=>{try{const m=JSON.parse(e.data);if(m.event!=='message')return;const d=JSON.parse(m.message);if(d.id&&typeof d.lat==='number'){GRP.members[d.id]=d;gDraw()}}catch(x){}};
+    GRP.es.onmessage=e=>{try{const m=JSON.parse(e.data);if(m.event!=='message')return;const d=JSON.parse(m.message);if(d.id&&typeof d.lat==='number'){GRP.members[d.id]=d;gDraw();gArrival(d)}}catch(x){}};
   }catch(e){}
+  try{if('Notification' in window&&Notification.permission==='default')Notification.requestPermission()}catch(e){}
   clearInterval(GRP.t);GRP.t=setInterval(()=>{gPost();gDraw()},15000);gPost();
 }
 function gStop(keep){try{GRP.es&&GRP.es.close()}catch(e){}GRP.es=null;clearInterval(GRP.t);if(!keep){GRP.lay.clearLayers();GRP.members={}}}
@@ -2128,6 +2142,92 @@ async function scenicFlow(){
   selectRoute(b,false);
   const t=X(['ഏറ്റവും മനോഹരം '+(b+1)+'-ാമത്തെ വഴി: കടൽ, പാർക്ക്, വെള്ളം എന്നിവ കൂടുതൽ കടന്നുപോകുന്നു. സമയം '+fmtT(routes[b].dur)+'.','Most scenic: route '+(b+1)+' (more coast, parks, water). Time '+fmtT(routes[b].dur),'الأجمل المسار '+(b+1)]);
   sayInfo('🌅 '+t,'🌅',7000);speak(t);
+}
+
+
+/* ====================== v2.1: multi-stop, SOS, driving score, family arrival ====================== */
+const stopLayer=L.layerGroup().addTo(map);
+function drawStops(){
+  stopLayer.clearLayers();
+  STOPS.forEach((p,i)=>L.marker([p.lat,p.lon],{icon:L.divIcon({className:'',html:`<div class="pin" style="background:#f9ab00;font-weight:700">${i+1}</div>`,iconSize:[34,34],iconAnchor:[17,34]}),interactive:false}).addTo(stopLayer));
+}
+async function recomputeRoute(){
+  if(!dest)return;drawStops();
+  const my=++flow;await goTo(dest,candList.length?candList:[dest],false,my,true);
+}
+async function addStopPlace(pl){
+  if(!dest){say(X(['ആദ്യം ലക്ഷ്യസ്ഥാനം തിരയൂ','Search your destination first','ابحث عن الوجهة أولاً']));return}
+  if(STOPS.length>=8){sayInfo(X(['പരമാവധി 8 സ്റ്റോപ്പ്','Max 8 stops','الحد 8']),'⚠️',3000);return}
+  STOPS.push({lat:pl.lat,lon:pl.lon,name:pl.name,sub:pl.sub||''});
+  sayInfo('📍 '+X(['സ്റ്റോപ്പ് ചേർത്തു: ','Stop added: ','تمت الإضافة: '])+pl.name,'📍',2500);
+  await recomputeRoute();
+}
+function stopsPanel(){
+  const pn=$('livePanel');
+  pn.innerHTML=`<h3>📍 ${X(['സ്റ്റോപ്പുകൾ','Stops','المحطات'])}</h3>`+
+   (STOPS.length?STOPS.map((p,i)=>`<div class="lr"><span style="font-weight:700">${i+1}</span><b>${esc(p.name)}<small>${esc((p.sub||'').split(',').slice(0,2).join(','))}</small></b><button class="lb" data-u="${i}">↑</button><button class="lb" data-r="${i}">✕</button></div>`).join(''):`<div class="lr"><b>${X(['സ്റ്റോപ്പുകളൊന്നുമില്ല','No stops yet','لا محطات'])}</b></div>`)+
+   `<div class="lr"><b><input id="spQ" style="width:100%;padding:9px;border-radius:8px;border:1px solid #8886;background:transparent;color:inherit;font-size:15px" placeholder="${X(['സ്റ്റോപ്പ് സ്ഥലം തിരയൂ (ഉദാ: Al Rawdah Mall)','Search a stop place','ابحث عن محطة'])}"></b><button class="lb on" id="spAdd">➕</button></div><div id="spOut"></div>
+   <div class="lr"><b style="font-size:11px;color:var(--mut);font-weight:400">${X(['സ്റ്റോപ്പുകൾ ചേർത്ത ക്രമത്തിൽ പോകും. ↑ അമർത്തി ക്രമം മാറ്റാം.','Stops are visited in the order added; ↑ moves one up.','بالترتيب'])}</b><button class="lb" id="spX">✕</button></div>`;
+  pn.style.display='block';
+  $('spX').onclick=()=>{pn.style.display='none'};
+  pn.querySelectorAll('[data-r]').forEach(b=>b.onclick=async()=>{STOPS.splice(+b.dataset.r,1);stopsPanel();await recomputeRoute()});
+  pn.querySelectorAll('[data-u]').forEach(b=>b.onclick=async()=>{const i=+b.dataset.u;if(i>0){[STOPS[i-1],STOPS[i]]=[STOPS[i],STOPS[i-1]];stopsPanel();await recomputeRoute()}});
+  $('spAdd').onclick=async()=>{
+    const q=$('spQ').value.trim();if(!q)return;const out=$('spOut');out.innerHTML=`<div class="lr"><b>${U().searching}</b></div>`;
+    const r=await resolvePlace([q]);const l=(r.list||[]).slice(0,5);
+    if(!l.length){out.innerHTML=`<div class="lr"><b>${SP().notFound}</b></div>`;return}
+    out.innerHTML=l.map((x,i)=>`<div class="lr" data-a="${i}" style="cursor:pointer"><span>📍</span><b>${esc(x.name)}<small>${esc((x.sub||'').split(',').slice(0,2).join(','))}</small></b></div>`).join('');
+    out.querySelectorAll('[data-a]').forEach(e=>e.onclick=async()=>{await addStopPlace(l[+e.dataset.a]);stopsPanel()});
+  };
+}
+/* ---- SOS ---- */
+function sosPanel(){
+  const pn=$('livePanel'),num=LS.get('sosNum')||'';
+  pn.innerHTML=`<h3 style="color:#d93025">🆘 SOS</h3>
+  <div class="lr"><b>${X(['നിങ്ങളുടെ ലൊക്കേഷൻ സഹിതം സന്ദേശം അയക്കാം. ഫോൺ ഓട്ടോമാറ്റിക് ആയി അയക്കില്ല – താഴെ ബട്ടൺ അമർത്തണം.','Send your location by message. The phone will not send by itself – tap a button below.','أرسل موقعك'])}</b></div>
+  <div class="lr"><button class="lb on" style="background:#d93025;flex:1;padding:12px" id="sosWa">💬 WhatsApp</button><button class="lb" style="flex:1;padding:12px" id="sosSms">✉️ SMS</button></div>
+  <div class="lr"><b>${X(['അടിയന്തര നമ്പർ','Emergency contact','رقم الطوارئ'])}<small>${num?esc(num):X(['സെറ്റ് ചെയ്തിട്ടില്ല – ചെയ്യൂ (ഉദാ: 9665XXXXXXXX)','Not set (e.g. 9665XXXXXXXX)','غير محدد'])}</small></b><button class="lb" id="sosSet">${X(['സെറ്റ്','Set','تعيين'])}</button></div>
+  <div class="lr" style="flex-wrap:wrap"><b style="flex-basis:100%;font-size:13px">${X(['സൗദിയിൽ അടിയന്തര നമ്പറുകൾ (ഉറപ്പുവരുത്തുക)','Saudi emergency numbers (please verify)','أرقام الطوارئ'])}</b>
+   <a class="lb" style="text-decoration:none;color:inherit" href="tel:999">👮 999</a><a class="lb" style="text-decoration:none;color:inherit" href="tel:997">🚑 997</a><a class="lb" style="text-decoration:none;color:inherit" href="tel:998">🚒 998</a><a class="lb" style="text-decoration:none;color:inherit" href="tel:993">🚗 993</a></div>
+  <div class="lr"><b style="font-size:12px;font-weight:400;color:var(--mut)">${X(['ലൈവ് ലൊക്കേഷൻ ലിങ്ക് സന്ദേശത്തിൽ ചേർക്കും; അതിലൂടെ അവർക്ക് നിങ്ങളെ തത്സമയം പിന്തുടരാം.','A live location link is included so they can follow you.','يتضمن رابط الموقع المباشر'])}</b><button class="lb" id="sosX">✕</button></div>`;
+  pn.style.display='block';
+  $('sosX').onclick=()=>{pn.style.display='none'};
+  $('sosSet').onclick=()=>{const v=prompt(X(['നമ്പർ (രാജ്യ കോഡ് സഹിതം, ഉദാ 9665XXXXXXXX)','Number with country code','الرقم مع رمز الدولة']),LS.get('sosNum')||'');if(v!==null){LS.set('sosNum',v.replace(/[^\d]/g,''));sosPanel()}};
+  const build=async()=>{
+    const pp=await getPos();if(!pp){sayInfo(SP().noGps,'⚠️');return null}
+    try{startShare(true)}catch(e){}
+    const maps='https://maps.google.com/?q='+pp.lat.toFixed(6)+','+pp.lon.toFixed(6);
+    return X(['🆘 സഹായം വേണം! എൻ്റെ ലൊക്കേഷൻ: ','🆘 I need help! My location: ','🆘 أحتاج مساعدة! موقعي: '])+maps+(LIVE.shareId?X(['\nലൈവ് ആയി കാണാൻ: ','\nFollow live: ','\nتتبع مباشر: '])+shareLink():'');
+  };
+  $('sosWa').onclick=async()=>{const m=await build();if(m)window.open('https://wa.me/'+(LS.get('sosNum')||'')+'?text='+encodeURIComponent(m),'_blank')};
+  $('sosSms').onclick=async()=>{const m=await build();if(m)location.href='sms:'+(LS.get('sosNum')?'+'+LS.get('sosNum'):'')+'?body='+encodeURIComponent(m)};
+}
+/* ---- driving score (from GPS speed changes + speed limits) ---- */
+function driveTick(spd,lim){
+  if(!nav||nav.sim||spd==null||isNaN(spd)||spd<0)return;
+  const now=Date.now(),D=nav.dr||(nav.dr={brake:0,accel:0,over:0,t:0,v:null,lastOv:0,max:0});
+  if(D.v!=null){
+    const dt=(now-D.t)/1000;
+    if(dt>=0.6&&dt<=6){const a=(spd-D.v)/dt;if(a<-3.2&&D.v>6){D.brake++;}if(a>2.8&&spd>6){D.accel++;}}
+  }
+  D.v=spd;D.t=now;D.max=Math.max(D.max,Math.round(spd*3.6));
+  if(lim&&spd*3.6>lim+8){if(D.lastOv)D.over+=(now-D.lastOv)/1000;D.lastOv=now}else D.lastOv=0;
+}
+function driveScore(n){
+  const D=n&&n.dr;if(!D||n.s<2000)return null;
+  const sc=100-D.brake*4-D.accel*3-Math.min(40,D.over/12);
+  return{score:Math.max(30,Math.round(sc)),brake:D.brake,accel:D.accel,over:Math.round(D.over),max:D.max};
+}
+/* ---- family: arrival at home notification ---- */
+GRP.near={};
+function gArrival(d){
+  if(!d.h||d.id===GRP.id)return;
+  const near=hav([d.lat,d.lon],[d.h.lat,d.h.lon])<150,prev=GRP.near[d.id];GRP.near[d.id]=near;
+  if(prev===false&&near&&Date.now()-d.t<120000){
+    const m=X([d.n+' വീട്ടിലെത്തി 🏠',d.n+' arrived home 🏠',d.n+' وصل إلى المنزل 🏠']);
+    speak(m);sayInfo('🏠 '+m,'🏠',10000);
+    try{if('Notification' in window&&Notification.permission==='granted')new Notification('Map with Shabee',{body:m})}catch(e){}
+  }
 }
 
 /* ====================== search box & suggestions ====================== */
