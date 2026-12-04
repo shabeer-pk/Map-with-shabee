@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="ml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>വഴി സഹായി · Voice Route</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--bg:#fff;--fg:#14213d;--mut:#667085;--line:#e4e7ec;--pri:#1a73e8;--card:#fff;--shadow:0 4px 18px rgba(0,0,0,.18)}
+@media (prefers-color-scheme:dark){:root{--bg:#161b22;--fg:#e6edf3;--mut:#9aa4b2;--line:#2d333b;--card:#1c232c;--shadow:0 4px 18px rgba(0,0,0,.6)}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:system-ui,-apple-system,"Noto Sans Malayalam","Noto Sans Arabic",sans-serif;color:var(--fg);background:var(--bg)}
+#map{position:absolute;inset:0;direction:ltr}
+.top{position:absolute;z-index:1000;top:max(8px,env(safe-area-inset-top));left:8px;right:8px;max-width:560px;margin:auto;background:var(--card);border-radius:16px;box-shadow:var(--shadow);padding:10px}
+.row{display:flex;gap:8px;margin-bottom:8px}
+.row:last-of-type{margin-bottom:0}
+input,select{flex:1;min-width:0;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--fg)}
+button{font:inherit;border:0;border-radius:12px;padding:10px 14px;background:var(--pri);color:#fff;font-weight:600;cursor:pointer}
+button.ghost{background:transparent;color:var(--fg);border:1px solid var(--line)}
+button.mic{width:46px;padding:0;font-size:20px;background:var(--bg);border:1px solid var(--line);color:var(--fg)}
+button.mic.on{background:#e53935;color:#fff;border-color:#e53935;animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.6}}
+#status{font-size:14px;color:var(--mut);min-height:20px;margin-top:6px}
+#cands{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+#cands button{background:var(--bg);color:var(--fg);border:1px solid var(--line);font-weight:500;font-size:13px;padding:6px 10px}
+.sheet{position:absolute;z-index:1000;left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));max-width:560px;margin:auto;background:var(--card);border-radius:18px;box-shadow:var(--shadow);padding:12px;display:none;max-height:42vh;overflow:auto}
+.rc{display:flex;align-items:center;gap:10px;padding:10px;border:2px solid var(--line);border-radius:14px;margin-bottom:8px;cursor:pointer}
+.rc.sel{background:rgba(26,115,232,.1)}
+.rc .n{width:30px;height:30px;border-radius:50%;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;flex:none}
+.rc .t{flex:1;min-width:0}
+.rc .t b{display:block;font-size:15px}
+.rc .t small{color:var(--mut)}
+.rc em{font-style:normal;font-size:12px;background:var(--line);padding:2px 8px;border-radius:99px}
+.actions{display:flex;gap:8px}
+.actions button{flex:1}
+#nav{display:none}
+#navInstr{font-size:22px;font-weight:700;display:flex;gap:12px;align-items:center}
+#navInstr i{font-style:normal;font-size:38px;line-height:1}
+#navMeta{color:var(--mut);margin:6px 0 10px}
+.fab{position:absolute;z-index:1001;right:14px;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 0px);width:68px;height:68px;border-radius:50%;font-size:30px;padding:0;box-shadow:var(--shadow)}
+.fab.up{bottom:calc(42vh + 22px)}
+.fab.on{background:#e53935;animation:pulse 1s infinite}
+.me{width:18px;height:18px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 4px rgba(26,115,232,.3)}
+.dest{font-size:30px;line-height:30px;margin-top:-26px}
+.lbl{background:#111;color:#fff;border:0;font-weight:700;padding:1px 6px}
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<div class="top">
+  <div class="row"><input id="from" data-ph="from" autocomplete="off"><button class="mic" id="micFrom" title="mic">🎤</button></div>
+  <div class="row"><input id="to" data-ph="to" autocomplete="off"><button class="mic" id="micTo" title="mic">🎤</button></div>
+  <div class="row"><select id="lang"><option value="ml">മലയാളം</option><option value="en">English</option><option value="ar">العربية</option></select><button id="go" data-i18n="go"></button></div>
+  <div id="status"></div>
+  <div id="cands"></div>
+</div>
+
+<div class="sheet" id="routes">
+  <div id="routeList"></div>
+  <div class="actions"><button id="btnStart" data-i18n="start"></button><button class="ghost" id="btnDemo" data-i18n="demo"></button></div>
+</div>
+
+<div class="sheet" id="nav">
+  <div id="navInstr"><i id="navIcon">⬆</i><span id="navText"></span></div>
+  <div id="navMeta"></div>
+  <div class="actions"><button class="ghost" id="btnRepeat" data-i18n="repeat"></button><button id="btnStop" style="background:#e53935" data-i18n="stop"></button></div>
+</div>
+
+<button class="fab" id="fab" title="mic">🎤</button>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+'use strict';
+/* ============ helpers ============ */
+const $=id=>document.getElementById(id);
+const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const REC={ml:'ml-IN',en:'en-IN',ar:'ar-SA'};
+const TTSL={ml:'ml',en:'en',ar:'ar'};
+let lang=LS.get('lang')||'ml';
+
+/* ============ language tables ============ */
+const T={
+ml:{
+ ui:{from:'എവിടെ നിന്ന്',to:'എവിടേക്ക്',myloc:'എൻ്റെ ലൊക്കേഷൻ',go:'വഴി കാണിക്കൂ',start:'യാത്ര തുടങ്ങുക',stop:'നിർത്തുക',demo:'ഡെമോ (ടെസ്റ്റ്)',repeat:'ആവർത്തിക്കുക',fast:'ഏറ്റവും വേഗം',short:'ദൂരം കുറവ്',hint:'🎤 അമർത്തി പറയൂ',listening:'കേൾക്കുന്നു… പറയൂ',searching:'തിരയുന്നു…',routing:'റൂട്ട് നോക്കുന്നു…',heard:'കേട്ടത്',noSR:'ഈ ബ്രൗസറിൽ വോയിസ് ഇൻപുട്ട് ഇല്ല. Chrome ഉപയോഗിക്കൂ, അല്ലെങ്കിൽ ടൈപ്പ് ചെയ്യൂ.',micDenied:'മൈക്ക് അനുമതി കിട്ടിയില്ല (HTTPS വേണം).',noMl:'ഈ ഫോണിൽ മലയാളം voice ഇല്ല; മറുപടി ഇംഗ്ലീഷിൽ പറയും.',left:'ശേഷിക്കുന്നത്'},
+ p:{
+  ord:['ഒന്നാമത്തെ','രണ്ടാമത്തെ','മൂന്നാമത്തെ'],
+  d:m=>m<1000?`${Math.max(10,Math.round(m/10)*10)} മീറ്റർ`:`${m<10000?(m/1000).toFixed(1):Math.round(m/1000)} കിലോമീറ്റർ`,
+  t:s=>{const m=Math.max(1,Math.round(s/60));if(m<60)return `${m} മിനിറ്റ്`;const h=Math.floor(m/60),r=m%60;return `${h} മണിക്കൂർ`+(r?` ${r} മിനിറ്റ്`:'')},
+  intro:n=>n>1?`${n} വഴികൾ ഉണ്ട്.`:'ഒരു വഴി മാത്രമേ ഉള്ളൂ.',
+  line:(o,via,d,t,tag)=>`${o} വഴി${via?`: ${via} വഴി`:''}, ${d}, ${t}${tag?`, ${tag}`:''}.`,
+  tagF:'ഏറ്റവും വേഗമേറിയത്',tagS:'ഏറ്റവും ദൂരം കുറഞ്ഞത്',
+  ask:'ഏത് വഴി വേണം? നമ്പർ പറയൂ, അല്ലെങ്കിൽ "വേഗമേറിയത്" എന്ന് പറയൂ.',
+  chosen:o=>`${o} വഴി തിരഞ്ഞെടുത്തു. തുടങ്ങാൻ "തുടങ്ങുക" എന്ന് പറയൂ.`,
+  via:n=>n.join(', '),
+  inD:(d,a)=>`${d} കഴിഞ്ഞ്, ${a}`,now:a=>`ഇപ്പോൾ ${a}`,
+  offroute:'വഴി തെറ്റി. പുതിയ റൂട്ട് നോക്കുന്നു.',arrived:'ലക്ഷ്യസ്ഥാനത്ത് എത്തി.',
+  found:n=>`${n} കണ്ടെത്തി. റൂട്ട് നോക്കുന്നു.`,notFound:'ആ സ്ഥലം കണ്ടെത്താൻ കഴിഞ്ഞില്ല. ഒന്നുകൂടി പറയൂ.',
+  whereTo:'എവിടേക്കാണ് പോകേണ്ടത്?',noGps:'നിങ്ങളുടെ ലൊക്കേഷൻ കിട്ടുന്നില്ല. ലൊക്കേഷൻ ഓൺ ചെയ്യൂ.',
+  noRoute:'ഈ സ്ഥലത്തേക്ക് റൂട്ട് കണ്ടെത്താൻ കഴിഞ്ഞില്ല.',started:'യാത്ര തുടങ്ങാം.',stopped:'നാവിഗേഷൻ നിർത്തി.',
+  dir:{turn:{left:'ഇടത്തോട്ട് തിരിയുക',right:'വലത്തോട്ട് തിരിയുക','slight left':'ചെറുതായി ഇടത്തോട്ട് തിരിയുക','slight right':'ചെറുതായി വലത്തോട്ട് തിരിയുക','sharp left':'കൂർത്ത വളവിൽ ഇടത്തോട്ട് തിരിയുക','sharp right':'കൂർത്ത വളവിൽ വലത്തോട്ട് തിരിയുക',straight:'നേരെ പോകുക',uturn:'യു-ടേൺ എടുക്കുക'},
+   keep:{left:'ഇടതുവശം ചേർന്ന് പോകുക',right:'വലതുവശം ചേർന്ന് പോകുക',straight:'നേരെ പോകുക'},
+   round:e=>`റൗണ്ട്എബൗട്ടിൽ ${e}-ാമത്തെ എക്സിറ്റ് എടുക്കുക`,arrive:'ലക്ഷ്യസ്ഥാനത്ത് എത്തി',depart:'യാത്ര തുടങ്ങുക',onto:n=>`, ${n}`}}
+},
+en:{
+ ui:{from:'From',to:'Where to?',myloc:'My location',go:'Show routes',start:'Start trip',stop:'Stop',demo:'Demo (test)',repeat:'Repeat',fast:'Fastest',short:'Shortest',hint:'🎤 Tap and speak',listening:'Listening… speak now',searching:'Searching…',routing:'Finding routes…',heard:'Heard',noSR:'Voice input is not supported in this browser. Use Chrome, or type.',micDenied:'Microphone permission denied (HTTPS required).',noMl:'',left:'Remaining'},
+ p:{
+  ord:['first','second','third'],
+  d:m=>m<1000?`${Math.max(10,Math.round(m/10)*10)} meters`:`${m<10000?(m/1000).toFixed(1):Math.round(m/1000)} kilometers`,
+  t:s=>{const m=Math.max(1,Math.round(s/60));if(m<60)return `${m} minutes`;const h=Math.floor(m/60),r=m%60;return `${h} hour${h>1?'s':''}`+(r?` ${r} minutes`:'')},
+  intro:n=>n>1?`There are ${n} routes.`:'There is only one route.',
+  line:(o,via,d,t,tag)=>`Route ${o}${via?`: via ${via}`:''}, ${d}, ${t}${tag?`, ${tag}`:''}.`,
+  tagF:'the fastest',tagS:'the shortest',
+  ask:'Which route do you want? Say the number, or say fastest.',
+  chosen:o=>`Taking the ${o} route. Say start when you are ready.`,
+  via:n=>n.join(' and '),
+  inD:(d,a)=>`In ${d}, ${a}`,now:a=>`Now, ${a}`,
+  offroute:'You are off route. Finding a new route.',arrived:'You have arrived.',
+  found:n=>`Found ${n}. Finding routes.`,notFound:'I could not find that place. Please say it again.',
+  whereTo:'Where do you want to go?',noGps:'I cannot get your location. Please turn on location.',
+  noRoute:'I could not find a route to that place.',started:"Let's go.",stopped:'Navigation stopped.',
+  dir:{turn:{left:'turn left',right:'turn right','slight left':'bear left','slight right':'bear right','sharp left':'turn sharp left','sharp right':'turn sharp right',straight:'continue straight',uturn:'make a U-turn'},
+   keep:{left:'keep left',right:'keep right',straight:'continue straight'},
+   round:e=>`at the roundabout take exit ${e}`,arrive:'you have arrived',depart:'head out',onto:n=>` onto ${n}`}}
+},
+ar:{
+ ui:{from:'من',to:'إلى أين؟',myloc:'موقعي',go:'أظهر الطرق',start:'ابدأ الرحلة',stop:'إيقاف',demo:'تجربة',repeat:'كرر',fast:'الأسرع',short:'الأقصر',hint:'🎤 اضغط وتحدث',listening:'أستمع… تحدث الآن',searching:'جارٍ البحث…',routing:'جارٍ حساب الطرق…',heard:'سمعت',noSR:'الإدخال الصوتي غير مدعوم في هذا المتصفح. استخدم Chrome أو اكتب.',micDenied:'تم رفض إذن الميكروفون (يلزم HTTPS).',noMl:'',left:'المتبقي'},
+ p:{
+  ord:['الأول','الثاني','الثالث'],
+  d:m=>m<1000?`${Math.max(10,Math.round(m/10)*10)} متر`:`${m<10000?(m/1000).toFixed(1):Math.round(m/1000)} كيلومتر`,
+  t:s=>{const m=Math.max(1,Math.round(s/60));if(m<60)return `${m} دقيقة`;const h=Math.floor(m/60),r=m%60;return `${h} ساعة`+(r?` و${r} دقيقة`:'')},
+  intro:n=>n>1?`هناك ${n} طرق.`:'هناك طريق واحد فقط.',
+  line:(o,via,d,t,tag)=>`الطريق ${o}${via?`: عبر ${via}`:''}، ${d}، ${t}${tag?`، ${tag}`:''}.`,
+  tagF:'الأسرع',tagS:'الأقصر',
+  ask:'أي طريق تريد؟ قل الرقم أو قل الأسرع.',
+  chosen:o=>`تم اختيار الطريق ${o}. قل ابدأ عندما تكون جاهزًا.`,
+  via:n=>n.join(' و'),
+  inD:(d,a)=>`بعد ${d}، ${a}`,now:a=>`الآن ${a}`,
+  offroute:'خرجت عن المسار. جارٍ البحث عن طريق جديد.',arrived:'لقد وصلت.',
+  found:n=>`وجدت ${n}. جارٍ حساب الطرق.`,notFound:'لم أجد هذا المكان. أعد المحاولة.',
+  whereTo:'إلى أين تريد أن تذهب؟',noGps:'لا أستطيع تحديد موقعك. فعّل الموقع.',
+  noRoute:'لم أجد طريقًا إلى هذا المكان.',started:'هيا بنا.',stopped:'تم إيقاف الملاحة.',
+  dir:{turn:{left:'انعطف يسارًا',right:'انعطف يمينًا','slight left':'انعطف قليلًا يسارًا','slight right':'انعطف قليلًا يمينًا','sharp left':'انعطف بحدة يسارًا','sharp right':'انعطف بحدة يمينًا',straight:'تابع مباشرة',uturn:'قم بالدوران للخلف'},
+   keep:{left:'حافظ على اليسار',right:'حافظ على اليمين',straight:'تابع مباشرة'},
+   round:e=>`عند الدوار خذ المخرج ${e}`,arrive:'لقد وصلت',depart:'انطلق',onto:n=>` إلى ${n}`}}
+}};
+
+/* ============ voices (speech output) ============ */
+let voices=[];
+function loadVoices(){try{voices=speechSynthesis.getVoices()||[]}catch(e){voices=[]}}
+if('speechSynthesis' in window){loadVoices();speechSynthesis.onvoiceschanged=()=>{loadVoices();checkVoice()}}
+const voiceFor=L=>voices.find(v=>v.lang.replace('_','-').toLowerCase().startsWith(TTSL[L]));
+/* language actually used for speaking (falls back to English when the device has no voice) */
+function spokenLang(){return voiceFor(lang)||!voices.length?lang:'en'}
+const SP=()=>T[spokenLang()].p;
+let warned=false;
+function checkVoice(){if(lang==='ml'&&voices.length&&!voiceFor('ml')&&!warned){warned=true;setStatus(T.ml.ui.noMl)}}
+
+function speak(text,L){
+  return new Promise(res=>{
+    if(!('speechSynthesis' in window)||!text){res();return}
+    L=L||spokenLang();
+    try{
+      const u=new SpeechSynthesisUtterance(text);const v=voiceFor(L);
+      if(v){u.voice=v;u.lang=v.lang}else u.lang=REC[L];
+      u.rate=1;let done=false;const fin=()=>{if(!done){done=true;res()}};
+      u.onend=fin;u.onerror=fin;setTimeout(fin,4000+text.length*120);
+      speechSynthesis.speak(u);
+    }catch(e){res()}
+  });
+}
+function say(text){ // navigation announcement: replaces anything still queued
+  try{speechSynthesis.cancel()}catch(e){}
+  setStatus(text);speak(text);
+}
+
+/* ============ speech input ============ */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null;
+function setMic(on,btn){['micFrom','micTo','fab'].forEach(id=>$(id).classList.remove('on'));if(on&&btn)$(btn).classList.add('on')}
+function stopListen(){try{rec&&rec.abort()}catch(e){}rec=null;setMic(false)}
+function listen(btn){
+  return new Promise(res=>{
+    if(!SR){setStatus(T[lang].ui.noSR);res(null);return}
+    stopListen();
+    const r=new SR();rec=r;r.lang=REC[lang];r.interimResults=false;r.maxAlternatives=4;r.continuous=false;
+    let done=false;const fin=v=>{if(!done){done=true;setMic(false);res(v)}};
+    r.onresult=e=>{const out=[];const rs=e.results[0];for(let i=0;i<rs.length;i++)out.push(rs[i].transcript.trim());fin(out)};
+    r.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed')setStatus(T[lang].ui.micDenied);fin(null)};
+    r.onend=()=>fin(null);
+    setMic(true,btn||'fab');setStatus(T[lang].ui.listening);
+    try{r.start()}catch(e){fin(null)}
+  });
+}
+const has=(alts,re)=>alts.some(s=>re.test(s.toLowerCase()));
+function parseCmd(alts){
+  if(has(alts,/stop|cancel|നിർത്ത|നിര്‍ത്ത|അവസാനിപ്പ|توقف|إلغاء|الغاء/))return 'stop';
+  if(has(alts,/repeat|again|ആവർത്ത|ആവര്‍ത്ത|വീണ്ടും|كرر|أعد|اعد/))return 'repeat';
+  if(has(alts,/start|go\b|let's go|തുടങ്ങ|പോകാം|ശരി|ഓക്കേ|ok\b|ابدأ|هيا|يلا/))return 'start';
+  return null;
+}
+function parseChoice(alts,n){
+  if(has(alts,/fast|quick|വേഗ|അതിവേഗ|أسرع|اسرع|سريع/))return routes.fastest;
+  if(has(alts,/short|ദൂരം കുറ|ദൂരക്കുറവ്|ചെറിയ|أقصر|اقصر/))return routes.shortest;
+  if(n>=3&&has(alts,/\b3\b|three|third|മൂന്ന|ثلاث/))return 2;
+  if(n>=2&&has(alts,/\b2\b|two|second|രണ്ട|اثن|ثان/))return 1;
+  if(has(alts,/\b1\b|one|first|ഒന്ന|ആദ്യ|واحد|الأول|اول|أول/))return 0;
+  return -1;
+}
+
+/* ============ geometry ============ */
+const R=6371000,rad=x=>x*Math.PI/180;
+function hav(a,b){const dLa=rad(b[0]-a[0]),dLo=rad(b[1]-a[1]);const s=Math.sin(dLa/2)**2+Math.cos(rad(a[0]))*Math.cos(rad(b[0]))*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(s))}
+function distToLine(p,pts){
+  let best=1e12;const k=Math.cos(rad(p[0]));
+  for(let i=0;i<pts.length-1;i++){
+    const ax=(pts[i][1]-p[1])*k*111320,ay=(pts[i][0]-p[0])*111320,bx=(pts[i+1][1]-p[1])*k*111320,by=(pts[i+1][0]-p[0])*111320;
+    const dx=bx-ax,dy=by-ay,l2=dx*dx+dy*dy;let t=l2?-(ax*dx+ay*dy)/l2:0;t=Math.max(0,Math.min(1,t));
+    const d=Math.hypot(ax+t*dx,ay+t*dy);if(d<best)best=d;
+  }
+  return best;
+}
+
+/* ============ map ============ */
+const map=L.map('map',{zoomControl:false}).setView([21.5433,39.1728],11); // Jeddah as default view
+L.control.zoom({position:'bottomleft'}).addTo(map);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+const me=L.marker([0,0],{icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[18,18],iconAnchor:[9,9]}),interactive:false});
+let destMarker=null,originMarker=null,cur=null;
+const COLORS=['#1a73e8','#f57c00','#8e24aa'];
+
+/* ============ geocoding (free: Nominatim, Photon fallback) ============ */
+async function geocode(q){
+  const c=cur?`&viewbox=${cur.lon-1.5},${cur.lat+1.5},${cur.lon+1.5},${cur.lat-1.5}`:'';
+  try{
+    const r=await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=4&accept-language=${lang}&q=${encodeURIComponent(q)}${c}`);
+    const j=await r.json();
+    if(j.length)return j.map(x=>({lat:+x.lat,lon:+x.lon,name:x.display_name.split(',').slice(0,2).join(',').trim()}));
+  }catch(e){}
+  try{
+    const b=cur?`&lat=${cur.lat}&lon=${cur.lon}`:'';
+    const r=await fetch(`https://photon.komoot.io/api/?limit=4&q=${encodeURIComponent(q)}${b}`);
+    const j=await r.json();
+    return (j.features||[]).map(f=>({lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],name:[f.properties.name,f.properties.city||f.properties.state].filter(Boolean).join(', ')}));
+  }catch(e){}
+  return [];
+}
+
+/* ============ routing (free: OSRM demo server) ============ */
+function parseRoute(r){
+  const steps=r.legs[0].steps;
+  const by={};
+  steps.forEach(s=>{const n=s.name||s.ref;if(n&&s.maneuver.type!=='arrive')by[n]=(by[n]||0)+s.distance});
+  const via=Object.entries(by).sort((a,b)=>b[1]-a[1]).slice(0,2).map(x=>x[0]);
+  return{coords:r.geometry.coordinates.map(c=>[c[1],c[0]]),dist:r.distance,dur:r.duration,steps,via};
+}
+async function fetchRoutes(a,b,alts){
+  const base=`https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}`;
+  const q=n=>`?alternatives=${n}&steps=true&overview=full&geometries=geojson`;
+  let j;
+  try{
+    let r=await fetch(base+q(alts?3:'false'));
+    if(!r.ok&&alts)r=await fetch(base+q('true'));
+    j=await r.json();
+  }catch(e){return[]}
+  return j.code==='Ok'?j.routes.map(parseRoute):[];
+}
+
+/* ============ state ============ */
+let routes=[],dest=null,origin=null,selIdx=0,polys=[],flow=0,nav=null,watchId=null,simT=null,wake=null;
+routes.fastest=0;routes.shortest=0;
+
+function setStatus(t){$('status').textContent=t||''}
+function applyLang(){
+  const u=T[lang].ui;
+  document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
+  document.querySelectorAll('[data-i18n]').forEach(e=>e.textContent=u[e.dataset.i18n]);
+  $('from').placeholder=u.from;$('to').placeholder=u.to;$('lang').value=lang;
+  setStatus(u.hint);
+  if(routes.length)renderRoutes();
+}
+function getPos(){
+  return new Promise(res=>{
+    if(!navigator.geolocation){res(null);return}
+    navigator.geolocation.getCurrentPosition(p=>{cur={lat:p.coords.latitude,lon:p.coords.longitude};res(cur)},()=>res(null),{enableHighAccuracy:true,timeout:12000,maximumAge:10000});
+  });
+}
+
+/* ============ drawing routes ============ */
+function clearPolys(){polys.forEach(p=>map.removeLayer(p));polys=[]}
+function drawRoutes(){
+  clearPolys();
+  routes.forEach((r,i)=>{
+    const sel=i===selIdx;
+    const pl=L.polyline(r.coords,{color:COLORS[i%3],weight:sel?8:5,opacity:sel?.95:.55}).addTo(map);
+    pl.on('click',()=>selectRoute(i,false));
+    const mid=r.coords[Math.floor(r.coords.length*(0.4+i*0.1))];
+    pl.bindTooltip(String(i+1),{permanent:true,direction:'center',className:'lbl'}).openTooltip(L.latLng(mid[0],mid[1]));
+    polys.push(pl);
+    if(sel)pl.bringToFront();
+  });
+}
+function renderRoutes(){
+  const u=T[lang].ui,P=T[lang].p;
+  $('routeList').innerHTML=routes.map((r,i)=>{
+    const tag=routes.length>1?(i===routes.fastest?u.fast:(i===routes.shortest?u.short:'')):'';
+    return `<div class="rc ${i===selIdx?'sel':''}" data-i="${i}" style="border-color:${i===selIdx?COLORS[i%3]:''}"><span class="n" style="background:${COLORS[i%3]}">${i+1}</span><div class="t"><b>${P.t(r.dur)} · ${P.d(r.dist)}</b><small>${r.via.join(' · ')}</small></div>${tag?`<em>${tag}</em>`:''}</div>`;
+  }).join('');
+  document.querySelectorAll('.rc').forEach(e=>e.onclick=()=>selectRoute(+e.dataset.i,true));
+}
+function selectRoute(i,speakIt){
+  selIdx=i;drawRoutes();renderRoutes();
+  if(speakIt){const P=SP();speak(P.chosen(P.ord[i]))}
+}
+function showRoutes(){
+  $('routes').style.display='block';$('nav').style.display='none';$('fab').classList.add('up');
+  const b=L.latLngBounds([]);routes.forEach(r=>r.coords.forEach(c=>b.extend(c)));
+  map.fitBounds(b,{paddingTopLeft:[20,190],paddingBottomRight:[20,300]});
+}
+
+/* ============ main flow: destination -> routes -> choose -> start ============ */
+async function planRoute(query,voice){
+  const my=++flow;const u=T[lang].ui;
+  stopNav(true);
+  if(!query){return}
+  $('cands').innerHTML='';
+  setStatus(u.searching);
+
+  // origin
+  const fromTxt=$('from').value.trim();
+  if(!fromTxt||fromTxt===u.myloc){
+    origin=await getPos();
+    if(my!==flow)return;
+    if(!origin){setStatus(SP().noGps);if(voice)await speak(SP().noGps);return}
+    $('from').value=u.myloc;
+  }else{
+    const o=await geocode(fromTxt);if(my!==flow)return;
+    if(!o.length){setStatus(SP().notFound);if(voice)await speak(SP().notFound);return}
+    origin=o[0];
+  }
+
+  // destination
+  const cands=await geocode(query);if(my!==flow)return;
+  if(!cands.length){setStatus(SP().notFound);if(voice){await speak(SP().notFound)}return}
+  dest=cands[0];
+  $('to').value=dest.name;
+  if(cands.length>1){
+    $('cands').innerHTML=cands.map((c,i)=>`<button data-i="${i}">${c.name}</button>`).join('');
+    document.querySelectorAll('#cands button').forEach(b=>b.onclick=()=>{$('to').value=cands[+b.dataset.i].name;dest=cands[+b.dataset.i];planRoute(dest.name,false)});
+  }
+  if(voice)speak(SP().found(dest.name));
+  setStatus(u.routing);
+
+  routes=await fetchRoutes(origin,dest,true);if(my!==flow)return;
+  if(!routes.length){setStatus(SP().noRoute);if(voice)await speak(SP().noRoute);return}
+  routes.fastest=routes.reduce((b,r,i)=>r.dur<routes[b].dur?i:b,0);
+  routes.shortest=routes.reduce((b,r,i)=>r.dist<routes[b].dist?i:b,0);
+  selIdx=routes.fastest;
+  if(destMarker)map.removeLayer(destMarker);
+  destMarker=L.marker([dest.lat,dest.lon],{icon:L.divIcon({className:'',html:'<div class="dest">📍</div>',iconSize:[30,30],iconAnchor:[15,30]}),interactive:false}).addTo(map);
+  if(originMarker)map.removeLayer(originMarker);
+  me.setLatLng([origin.lat,origin.lon]).addTo(map);
+  drawRoutes();renderRoutes();showRoutes();setStatus('');
+
+  if(voice){await readRoutes(my);if(my===flow)await choiceDialog(my)}
+}
+async function readRoutes(my){
+  const P=SP(),n=routes.length;
+  let t=P.intro(n);
+  for(let i=0;i<n;i++){
+    const r=routes[i];
+    const tag=n>1?(i===routes.fastest?P.tagF:(i===routes.shortest?P.tagS:'')):'';
+    t+=' '+P.line(P.ord[i],r.via.length?P.via(r.via):'',P.d(r.dist),P.t(r.dur),tag);
+  }
+  if(n>1)t+=' '+P.ask;
+  setStatus(t);await speak(t);
+}
+async function choiceDialog(my){
+  for(let attempt=0;attempt<2&&my===flow;attempt++){
+    if(routes.length>1){
+      const a=await listen();if(my!==flow)return;
+      if(!a){if(attempt===0){await speak(SP().ask)}continue}
+      setStatus(`${T[lang].ui.heard}: ${a[0]}`);
+      const c=parseCmd(a);if(c==='start'&&routes.length>1){/* "start" before choosing -> go with selected */break}
+      const idx=parseChoice(a,routes.length);
+      if(idx>=0){selectRoute(idx,false);const P=SP();await speak(P.chosen(P.ord[idx]));break}
+      await speak(SP().ask);
+    }else break;
+  }
+  if(my!==flow)return;
+  // wait for "start"
+  const a=await listen();if(my!==flow||!a)return;
+  const c=parseCmd(a);
+  if(c==='start')startNav(false);
+  else{const idx=parseChoice(a,routes.length);if(idx>=0){selectRoute(idx,true)}}
+}
+
+/* ============ navigation ============ */
+const silentStep=s=>{const ty=s.maneuver.type,m=s.maneuver.modifier;return ty==='exit roundabout'||ty==='exit rotary'||ty==='notification'||((ty==='new name'||ty==='continue')&&(!m||m==='straight'))};
+function act(L,st){
+  const D=T[L].p.dir,m=st.maneuver,ty=m.type,mod=m.modifier||'straight';let a;
+  if(ty==='arrive')a=D.arrive;
+  else if(ty==='depart')a=D.depart;
+  else if(ty==='roundabout'||ty==='rotary'||ty==='roundabout turn')a=D.round(m.exit||1);
+  else if(ty==='fork'||ty==='off ramp'||ty==='on ramp'||ty==='merge')a=D.keep[mod.includes('left')?'left':mod.includes('right')?'right':'straight'];
+  else a=D.turn[mod]||D.turn.straight;
+  const nm=st.name||'';if(nm&&ty!=='arrive'&&ty!=='roundabout'&&ty!=='rotary')a+=D.onto(nm);
+  return a;
+}
+function icon(st){const t=st.maneuver.type,m=st.maneuver.modifier||'';
+  if(t==='arrive')return '🏁';if(t==='roundabout'||t==='rotary')return '⟳';if(m==='uturn')return '↩';
+  if(m.includes('left'))return '⬅';if(m.includes('right'))return '➡';return '⬆'}
+function newNav(route){return{route,k:1,far:false,near:false,now:false,minD:1e9,off:0,busy:false,lastRe:0}}
+
+async function startNav(sim){
+  if(!routes.length)return;
+  const route=routes[selIdx];
+  clearPolys();
+  polys=[L.polyline(route.coords,{color:COLORS[selIdx%3],weight:8,opacity:.95}).addTo(map)];
+  nav=newNav(route);nav.sim=sim;
+  $('routes').style.display='none';$('nav').style.display='block';$('fab').classList.add('up');
+  me.addTo(map);
+  const P=SP();
+  const first=act(spokenLang(),route.steps[0]);
+  const nxt=route.steps[1];
+  let t=P.started+' '+first+'.';
+  if(nxt){t+=' '+P.inD(P.d(route.steps[0].distance),act(spokenLang(),nxt))+'.'}
+  say(t);
+  try{if(navigator.wakeLock)wake=await navigator.wakeLock.request('screen')}catch(e){}
+  if(sim)runSim();
+  else if(navigator.geolocation){
+    watchId=navigator.geolocation.watchPosition(p=>onPos(p.coords.latitude,p.coords.longitude,p.coords.accuracy),()=>say(SP().noGps),{enableHighAccuracy:true,maximumAge:1000,timeout:20000});
+  }
+  updateNavUI(route.steps[0].distance);
+}
+function stopNav(silent){
+  if(watchId!=null){navigator.geolocation.clearWatch(watchId);watchId=null}
+  if(simT){clearInterval(simT);simT=null}
+  try{wake&&wake.release()}catch(e){}wake=null;
+  const was=!!nav;nav=null;
+  if(was&&!silent){try{speechSynthesis.cancel()}catch(e){}speak(SP().stopped)}
+  $('nav').style.display='none';
+  if(routes.length&&was&&!silent){drawRoutes();showRoutes()}else if(!routes.length){$('fab').classList.remove('up')}
+}
+function updateNavUI(d){
+  if(!nav)return;
+  const P=T[lang].p,st=nav.route.steps[nav.k];if(!st)return;
+  $('navIcon').textContent=icon(st);
+  $('navText').textContent=`${P.d(d)} · ${act(lang,st)}`;
+  let rem=d;for(let j=nav.k+1;j<nav.route.steps.length;j++)rem+=nav.route.steps[j].distance;
+  const tm=nav.route.dur*(rem/nav.route.dist);
+  $('navMeta').textContent=`${T[lang].ui.left}: ${P.d(rem)} · ${P.t(tm)}`;
+}
+async function onPos(lat,lon,acc){
+  me.setLatLng([lat,lon]);cur={lat,lon};
+  if(!nav)return;
+  if(!nav.sim||true)map.setView([lat,lon],Math.max(map.getZoom(),16),{animate:true});
+  const p=[lat,lon],steps=nav.route.steps;
+  let k=nav.k;
+  // progress through maneuvers
+  for(let guard=0;guard<3;guard++){
+    const st=steps[nav.k];if(!st)break;
+    const d=hav(p,[st.maneuver.location[1],st.maneuver.location[0]]);
+    if(d<nav.minD)nav.minD=d;
+    const last=st.maneuver.type==='arrive';
+    if(last&&d<25){say(SP().arrived);const n=nav;setTimeout(()=>{if(nav===n)stopNav(true)},4000);return}
+    if(!last&&(d<25||(nav.minD<80&&d>nav.minD+25))){nav.k++;nav.far=nav.near=nav.now=false;nav.minD=1e9;continue}
+    // announcements
+    const sl=steps[nav.k-1].distance,P=SP(),L2=spokenLang();
+    if(!silentStep(st)){
+      const a=act(L2,st);
+      if(!nav.far&&sl>900&&d<=700&&d>260){nav.far=true;say(P.inD(P.d(Math.round(d/100)*100),a))}
+      else if(!nav.near&&d<=230&&d>60){nav.near=true;nav.far=true;say(P.inD(P.d(d),a))}
+      else if(!nav.now&&d<=60){nav.now=nav.near=nav.far=true;say(last?P.arrived:P.now(a))}
+    }
+    updateNavUI(d);
+    break;
+  }
+  // off route -> reroute
+  const lim=Math.max(70,(acc||0)*1.5);
+  if(distToLine(p,nav.route.coords)>lim){nav.off++}else nav.off=0;
+  if(nav.off>=3&&!nav.busy&&Date.now()-nav.lastRe>15000){
+    nav.busy=true;nav.lastRe=Date.now();say(SP().offroute);
+    const rs=await fetchRoutes({lat,lon},dest,false);
+    if(nav&&rs.length){const old=nav;nav=newNav(rs[0]);nav.sim=old.sim;nav.lastRe=old.lastRe;
+      clearPolys();polys=[L.polyline(rs[0].coords,{color:COLORS[selIdx%3],weight:8,opacity:.95}).addTo(map)];routes=[rs[0]];selIdx=0}
+    else if(nav)nav.busy=false;
+  }
+}
+/* demo: drives along the chosen route so you can test without moving */
+function runSim(){
+  const c=nav.route.coords;const cum=[0];for(let i=1;i<c.length;i++)cum.push(cum[i-1]+hav(c[i-1],c[i]));
+  let s=0;const speed=40;
+  simT=setInterval(()=>{
+    s+=speed;if(s>cum[cum.length-1])s=cum[cum.length-1];
+    let i=1;while(i<cum.length-1&&cum[i]<s)i++;
+    const seg=cum[i]-cum[i-1]||1,t=(s-cum[i-1])/seg;
+    onPos(c[i-1][0]+(c[i][0]-c[i-1][0])*t,c[i-1][1]+(c[i][1]-c[i-1][1])*t,5);
+    if(s>=cum[cum.length-1]){clearInterval(simT);simT=null}
+  },1000);
+}
+
+/* ============ UI wiring ============ */
+async function voiceDestination(btn){
+  const my=++flow;stopNav(true);
+  await speak(SP().whereTo);
+  if(my!==flow)return;
+  const a=await listen(btn);if(my!==flow)return;
+  if(!a){setStatus(T[lang].ui.hint);return}
+  setStatus(`${T[lang].ui.heard}: ${a[0]}`);
+  $('to').value=a[0];
+  planRoute(a[0],true);
+}
+$('go').onclick=()=>{const q=$('to').value.trim();if(q)planRoute(q,false)};
+$('to').addEventListener('keydown',e=>{if(e.key==='Enter')$('go').click()});
+$('micTo').onclick=()=>voiceDestination('micTo');
+$('micFrom').onclick=async()=>{
+  const a=await listen('micFrom');if(a){$('from').value=a[0];setStatus(`${T[lang].ui.heard}: ${a[0]}`)}
+};
+$('fab').onclick=async()=>{
+  if(rec){stopListen();return}
+  if(nav){ // voice commands while driving
+    const a=await listen('fab');if(!a)return;
+    const c=parseCmd(a);
+    if(c==='stop')stopNav(false);
+    else if(c==='repeat')$('btnRepeat').click();
+    else{ // anything else = new destination
+      const my=++flow;stopNav(true);$('to').value=a[0];planRoute(a[0],true)}
+    return;
+  }
+  if(routes.length&&$('routes').style.display==='block'){flow++;const my=flow;await choiceDialog(my);return}
+  voiceDestination('fab');
+};
+$('btnStart').onclick=()=>startNav(false);
+$('btnDemo').onclick=()=>startNav(true);
+$('btnStop').onclick=()=>stopNav(false);
+$('btnRepeat').onclick=()=>{if(!nav)return;const st=nav.route.steps[nav.k];if(st)say(SP().inD(SP().d(hav([cur.lat,cur.lon],[st.maneuver.location[1],st.maneuver.location[0]])),act(spokenLang(),st)))};
+$('lang').onchange=e=>{lang=e.target.value;LS.set('lang',lang);warned=false;applyLang();checkVoice()};
+
+applyLang();
+if(!SR)setStatus(T[lang].ui.noSR);
+if(location.protocol==='file:')console.warn('Microphone/location need HTTPS or localhost.');
+getPos().then(p=>{if(p){map.setView([p.lat,p.lon],14);me.setLatLng([p.lat,p.lon]).addTo(map)}});
+</script>
+</body>
+</html>
