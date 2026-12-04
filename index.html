@@ -88,6 +88,18 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 .etaL{background:#fff!important;color:#202124!important;border:0!important;border-radius:10px!important;box-shadow:0 1px 5px rgba(0,0,0,.45)!important;font-weight:600;font-size:12px!important;padding:2px 8px!important}
 .etaL.s{background:#1a73e8!important;color:#fff!important}
 .etaL::before{display:none!important}
+#navBar{flex-direction:column;align-items:stretch;gap:8px}
+#navBar .row{display:flex;align-items:center;gap:12px}
+#navOpts{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+#navOpts::-webkit-scrollbar{display:none}
+.opt{flex:none;border:1px solid var(--line);border-radius:16px;padding:6px 11px;font-size:13px;color:var(--mut);white-space:nowrap}
+.opt.on{background:rgba(26,115,232,.14);color:var(--pri);border-color:var(--pri)}
+.opt.live::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:#d93025;margin-right:6px;animation:pulse 1s infinite}
+#spd{display:none;position:absolute;z-index:1100;left:12px;bottom:calc(var(--sh,0px) + 14px + env(safe-area-inset-bottom));align-items:center;gap:8px}
+.lim{display:none;width:50px;height:50px;border-radius:50%;background:#fff;border:6px solid #d93025;color:#000;align-items:center;justify-content:center;font-weight:800;font-size:18px;box-shadow:var(--shadow)}
+.sv{background:var(--card);border-radius:14px;padding:6px 12px;box-shadow:var(--shadow);text-align:center;min-width:62px}
+.sv b{font-size:24px;display:block;line-height:1}
+.sv small{font-size:11px;color:var(--mut)}
 </style>
 </head>
 <body>
@@ -116,11 +128,18 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 
 <div id="sheet"></div>
 
+<div id="spd"><div class="lim" id="lim"><span id="limV"></span></div><div class="sv"><b id="spdV">–</b><small>km/h</small></div></div>
+
 <div id="navBar">
-  <div class="c"><b id="nbRem"></b><small id="nbSub"></small></div>
-  <button class="round" id="nbMute" aria-label="mute">🔊</button>
-  <button class="round" id="nbMic" aria-label="voice">🎤</button>
-  <button class="round exit" id="nbExit" aria-label="exit">✕</button>
+  <div id="navOpts">
+    <button class="opt" id="optAgent"></button><button class="opt" id="optCams"></button><button class="opt" id="optTips"></button><button class="opt" id="repPolice"></button><button class="opt" id="repHaz"></button>
+  </div>
+  <div class="row">
+    <div class="c"><b id="nbRem"></b><small id="nbSub"></small></div>
+    <button class="round" id="nbMute" aria-label="mute">🔊</button>
+    <button class="round" id="nbMic" aria-label="voice">🎤</button>
+    <button class="round exit" id="nbExit" aria-label="exit">✕</button>
+  </div>
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -204,6 +223,102 @@ ar:{
    round:e=>`عند الدوار خذ المخرج ${e}`,arrive:'لقد وصلت',depart:'انطلق',onto:n=>` إلى ${n}`}}
 }};
 const U=()=>T[lang].ui;
+const T2={
+ml:{ui:{agent:'ഏജൻ്റ്',cams:'ക്യാമറ',tips:'ടിപ്സ്',rep:{police:'പോലീസ്',camera:'ക്യാമറ',hazard:'തടസ്സം'},cats:{park:'പാർക്ക്',rest:'ടോയ്‌ലറ്റ്',repair:'വർക്ക്ഷോപ്പ്'}},
+ p:{
+  camAhead:(d,l)=>`${d} മുന്നിൽ സ്പീഡ് ക്യാമറ${l?`, വേഗപരിധി ${l}`:''}.`,
+  camNear:l=>`സ്പീഡ് ക്യാമറ അടുത്താണ്${l?`, വേഗപരിധി ${l}`:''}.`,
+  redAhead:d=>`${d} മുന്നിൽ സിഗ്നൽ ക്യാമറ.`,
+  checkAhead:d=>`${d} മുന്നിൽ ചെക്ക് പോയിൻ്റ്.`,
+  policeAhead:d=>`${d} മുന്നിൽ പോലീസ് ഉണ്ടെന്ന് റിപ്പോർട്ട് ഉണ്ട്.`,
+  hazardAhead:d=>`${d} മുന്നിൽ തടസ്സം റിപ്പോർട്ട് ചെയ്തിട്ടുണ്ട്.`,
+  overSpeed:l=>`വേഗത കൂടുതലാണ്, പരിധി ${l}.`,
+  reported:t=>`ശരി, ${t} റിപ്പോർട്ട് ചെയ്തു.`,
+  noAlerts:'അടുത്ത 10 കിലോമീറ്ററിൽ എൻ്റെ ഡാറ്റയിൽ ക്യാമറയോ ചെക്ക് പോയിൻ്റോ ഇല്ല. ലൈവ് പോലീസ് വിവരം എൻ്റെ കയ്യിലില്ല.',
+  alertsHead:'മുന്നിൽ:',
+  status:(d,t,e)=>`ഇനി ${d}, ${t}. ${e} ന് എത്തും.`,
+  speedNow:(v,l)=>`ഇപ്പോഴത്തെ വേഗത ${v} കിലോമീറ്റർ.${l?` അടുത്ത പരിധി ${l}.`:''}`,
+  poiIntroAlong:c=>`മുന്നിലുള്ള ${c}:`,poiIntroNear:c=>`അടുത്തുള്ള ${c}:`,
+  poiAlong:(i,d,t,n)=>`${i}. ${d}${t?` (${t})`:''} കഴിഞ്ഞ്, ${n}.`,
+  poiNear:(i,d,n)=>`${i}. ${d} അകലെ, ${n}.`,
+  poiNone:c=>`${c} കണ്ടെത്താൻ കഴിഞ്ഞില്ല.`,
+  goThere:'ആദ്യത്തേതിലേക്ക് വഴി കാണിക്കട്ടേ?',
+  aheadSum:'മുന്നോട്ട്:',
+  sumItem:(d,c,n)=>`${d} കഴിഞ്ഞ് ${c}${n&&n!==c?`, ${n}`:''}.`,
+  aheadNone:'അടുത്ത 40 കിലോമീറ്ററിൽ ഒന്നും കണ്ടെത്തിയില്ല.',
+  altHead:(d,t)=>`ഇപ്പോഴത്തെ വഴിയിൽ ബാക്കി ${d}, ${t}.`,
+  altItem:(o,v,d,t,df)=>`${o} ബദൽ വഴി${v?`: ${v} വഴി`:''}, ${d}, ${t}, ഇപ്പോഴത്തേതിനേക്കാൾ ${df}.`,
+  diffMore:t=>`${t} കൂടുതൽ`,diffLess:t=>`${t} കുറവ്`,diffSame:'ഏകദേശം ഒരേ സമയം',
+  altNone:'വേറെ നല്ല വഴികൾ ഒന്നും കാണുന്നില്ല.',
+  switchAsk:'ആ വഴിയിലേക്ക് മാറണോ?',switched:'വഴി മാറ്റി.',
+  descRoute:(o,v,d,t,df)=>`${o} വഴി${v?`: ${v} വഴി`:''}, ${d}, ${t}${df?`, ${df}`:''}.`,
+  camCount:n=>`${n} ക്യാമറ`,
+  camsOnRoute:n=>`ഈ വഴിയിൽ ${n} ക്യാമറ അല്ലെങ്കിൽ ചെക്ക് പോയിൻ്റ് എൻ്റെ ഡാറ്റയിൽ ഉണ്ട്.`,
+  unk:'മനസ്സിലായില്ല.'}},
+en:{ui:{agent:'Agent',cams:'Cameras',tips:'Tips',rep:{police:'Police',camera:'Camera',hazard:'Hazard'},cats:{park:'Park',rest:'Toilets',repair:'Workshop'}},
+ p:{
+  camAhead:(d,l)=>`Speed camera ${d} ahead${l?`, limit ${l}`:''}.`,
+  camNear:l=>`Speed camera close${l?`, limit ${l}`:''}.`,
+  redAhead:d=>`Signal camera ${d} ahead.`,
+  checkAhead:d=>`Checkpoint ${d} ahead.`,
+  policeAhead:d=>`Police reported ${d} ahead.`,
+  hazardAhead:d=>`Hazard reported ${d} ahead.`,
+  overSpeed:l=>`You are over the limit of ${l}.`,
+  reported:t=>`Okay, ${t} reported.`,
+  noAlerts:'No cameras or checkpoints in my data for the next 10 kilometers. I do not have live police information.',
+  alertsHead:'Ahead:',
+  status:(d,t,e)=>`${d} to go, ${t}. Arriving at ${e}.`,
+  speedNow:(v,l)=>`Your speed is ${v} kilometers per hour.${l?` Next limit ${l}.`:''}`,
+  poiIntroAlong:c=>`${c} ahead on your route:`,poiIntroNear:c=>`Nearest ${c}:`,
+  poiAlong:(i,d,t,n)=>`${i}. In ${d}${t?` (${t})`:''}, ${n}.`,
+  poiNear:(i,d,n)=>`${i}. ${n}, ${d} away.`,
+  poiNone:c=>`I could not find any ${c}.`,
+  goThere:'Shall I navigate to the first one?',
+  aheadSum:'Coming up:',
+  sumItem:(d,c,n)=>`In ${d}, ${c}${n&&n!==c?`, ${n}`:''}.`,
+  aheadNone:'Nothing found in the next 40 kilometers.',
+  altHead:(d,t)=>`Your current route has ${d} left, ${t}.`,
+  altItem:(o,v,d,t,df)=>`${o} alternative${v?`: via ${v}`:''}, ${d}, ${t}, ${df} than now.`,
+  diffMore:t=>`${t} longer`,diffLess:t=>`${t} shorter`,diffSame:'about the same time',
+  altNone:'I see no good alternative routes.',
+  switchAsk:'Shall I switch to it?',switched:'Route changed.',
+  descRoute:(o,v,d,t,df)=>`Route ${o}${v?`: via ${v}`:''}, ${d}, ${t}${df?`, ${df}`:''}.`,
+  camCount:n=>`${n} cameras`,
+  camsOnRoute:n=>`There are ${n} cameras or checkpoints on this route in my data.`,
+  unk:'Sorry, I did not understand.'}},
+ar:{ui:{agent:'المساعد',cams:'الكاميرات',tips:'نصائح',rep:{police:'شرطة',camera:'كاميرا',hazard:'عائق'},cats:{park:'حديقة',rest:'دورات مياه',repair:'ورشة'}},
+ p:{
+  camAhead:(d,l)=>`كاميرا سرعة بعد ${d}${l?`، الحد ${l}`:''}.`,
+  camNear:l=>`كاميرا سرعة قريبة${l?`، الحد ${l}`:''}.`,
+  redAhead:d=>`كاميرا إشارة بعد ${d}.`,
+  checkAhead:d=>`نقطة تفتيش بعد ${d}.`,
+  policeAhead:d=>`تم الإبلاغ عن شرطة بعد ${d}.`,
+  hazardAhead:d=>`تم الإبلاغ عن عائق بعد ${d}.`,
+  overSpeed:l=>`سرعتك أعلى من الحد ${l}.`,
+  reported:t=>`حسنًا، تم الإبلاغ عن ${t}.`,
+  noAlerts:'لا توجد كاميرات أو نقاط تفتيش في بياناتي خلال 10 كيلومترات. ليس لدي معلومات مباشرة عن الشرطة.',
+  alertsHead:'أمامك:',
+  status:(d,t,e)=>`المتبقي ${d}، ${t}. الوصول ${e}.`,
+  speedNow:(v,l)=>`سرعتك ${v} كيلومتر في الساعة.${l?` الحد القادم ${l}.`:''}`,
+  poiIntroAlong:c=>`${c} في طريقك:`,poiIntroNear:c=>`أقرب ${c}:`,
+  poiAlong:(i,d,t,n)=>`${i}. بعد ${d}${t?` (${t})`:''}، ${n}.`,
+  poiNear:(i,d,n)=>`${i}. ${n}، على بعد ${d}.`,
+  poiNone:c=>`لم أجد ${c}.`,
+  goThere:'هل أوجهك إلى الأول؟',
+  aheadSum:'أمامك:',
+  sumItem:(d,c,n)=>`بعد ${d} ${c}${n&&n!==c?`، ${n}`:''}.`,
+  aheadNone:'لم أجد شيئًا خلال 40 كيلومترًا.',
+  altHead:(d,t)=>`المتبقي في طريقك الحالي ${d}، ${t}.`,
+  altItem:(o,v,d,t,df)=>`الطريق البديل ${o}${v?`: عبر ${v}`:''}، ${d}، ${t}، ${df} عن الحالي.`,
+  diffMore:t=>`أطول بـ ${t}`,diffLess:t=>`أقصر بـ ${t}`,diffSame:'بنفس الوقت تقريبًا',
+  altNone:'لا أرى طرقًا بديلة جيدة.',
+  switchAsk:'هل أغيّر إليه؟',switched:'تم تغيير الطريق.',
+  descRoute:(o,v,d,t,df)=>`الطريق ${o}${v?`: عبر ${v}`:''}، ${d}، ${t}${df?`، ${df}`:''}.`,
+  camCount:n=>`${n} كاميرات`,
+  camsOnRoute:n=>`هناك ${n} كاميرات أو نقاط تفتيش على هذا الطريق في بياناتي.`,
+  unk:'عذرًا، لم أفهم.'}}
+};
+Object.keys(T2).forEach(l=>{Object.assign(T[l].p,T2[l].p);const u=T2[l].ui;T[l].ui.agent=u.agent;T[l].ui.cams=u.cams;T[l].ui.tips=u.tips;T[l].ui.rep=u.rep;Object.assign(T[l].ui.cats,u.cats)});
 
 /* ====================== speech output ====================== */
 let voices=[],muted=false;
@@ -222,9 +337,9 @@ function speak(text,L){
     try{
       const u=new SpeechSynthesisUtterance(text);const v=voiceFor(L);
       if(v){u.voice=v;u.lang=v.lang}else u.lang=REC[L];
-      let done=false;const fin=()=>{if(!done){done=true;res()}};
+      let done=false,counted=false;const fin=()=>{if(!done){done=true;if(counted){agent.speaking=Math.max(0,agent.speaking-1);if(!agent.speaking)setTimeout(agentLoop,600)}res()}};
       u.onend=fin;u.onerror=fin;setTimeout(fin,4000+text.length*120);
-      speechSynthesis.speak(u);
+      speechSynthesis.speak(u);counted=true;agent.speaking++;agentAbort();
     }catch(e){res()}
   });
 }
@@ -239,9 +354,9 @@ function listen(L){
   return new Promise(res=>{
     if(!SR){sayInfo(U().noSR,'⚠️',6000);res(null);return}
     stopListen();
-    const r=new SR();rec=r;r.lang=REC[L||lang];r.interimResults=true;r.maxAlternatives=4;r.continuous=false;
+    const r=new SR();rec=r;agentHold(1);r.lang=REC[L||lang];r.interimResults=true;r.maxAlternatives=4;r.continuous=false;
     let done=false,last=null;
-    const fin=v=>{if(!done){done=true;setMic(false);res(v)}};
+    const fin=v=>{if(!done){done=true;setMic(false);agentHold(-1);res(v)}};
     r.onresult=e=>{
       const rs=e.results[e.results.length-1];const out=[];
       for(let i=0;i<rs.length;i++)out.push(rs[i].transcript.trim());
@@ -298,6 +413,12 @@ const CATRE={
 };
 const NEAR=/അടുത്തുള്ള|അടുത്ത്|അടുത്തു|സമീപ|nearest|nearby|near me|closest|around me|أقرب|قريب/i;
 const NEARG=new RegExp(NEAR.source,'gi');
+CATS.park={ic:'🌳',f:'["leisure"="park"]',r:4000};
+CATS.rest={ic:'🚻',f:'["amenity"="toilets"]',r:5000};
+CATS.repair={ic:'🔧',f:'["shop"="car_repair"]',r:5000};
+CATRE.park=/പാർക്ക്|\bparks?\b|ഉദ്യാനം|حديقة/i;
+CATRE.rest=/ടോയ്‌?ലറ്റ്|ടോയ്ലെറ്റ്|toilet|restroom|washroom|rest area|വിശ്രമ|دورة مياه|حمام/i;
+CATRE.repair=/വർക്ക്\s?ഷോപ്പ്|workshop|garage|puncture|പഞ്ചർ|ടയർ|\btyre\b|\btire\b|mechanic|ورشة|كفر/i;
 const PHRASES=[/take me to/g,/navigate to/g,/navigation to/g,/directions? to/g,/route to/g,/way to/g,/i want to go to/g,/i want to go/g,/i need to go to/g,/how (do i|to) (get|reach)( to)?/g,/show me/g,/search for/g,/خذني (إلى|الى)/g,/أريد الذهاب (إلى|الى)/g,/اريد الذهاب (إلى|الى)/g,/اذهب (إلى|الى)/g,/طريق (إلى|الى)/g,/وجهني (إلى|الى)/g,/كيف (أصل|اصل) (إلى|الى)/g,/ابحث عن/g,/من فضلك/g];
 const STOP=new Set(['എനിക്ക്','എനിക്കു','പോകണം','പോകാൻ','പോണം','പോവണം','പോവാൻ','പോകാം','വേണം','കാണിക്കൂ','കാണിക്കു','കാണിച്ചു','തരൂ','തരു','പറയൂ','ദയവായി','ഒന്ന്','വഴി','റൂട്ട്','ലൊക്കേഷൻ','നാവിഗേറ്റ്','മാപ്പ്','എങ്ങനെ','എത്താം','എത്താൻ','എവിടെ','ആണ്','ഉണ്ടോ','ഇവിടെ','ഞാൻ','നമുക്ക്','പ്ലീസ്','please','the','to','me','my','go','find','show','map','location','route','directions','navigate','of','i','want','need','a','في','إلى','الى','أين']);
 function stripMl(t){
@@ -494,6 +615,7 @@ function setView(v){
   $('navBanner').style.display=v==='nav'?'flex':'none';
   $('top').style.display=v==='nav'?'none':'block';
   $('btnMic').style.display=v==='nav'?'none':'flex';
+  $('spd').style.display=v==='nav'?'flex':'none';
   layout();
 }
 
@@ -590,7 +712,8 @@ function parseRoute(r){
   const steps=r.legs[0].steps,by={};
   steps.forEach(s=>{const n=s.name||s.ref;if(n&&s.maneuver.type!=='arrive')by[n]=(by[n]||0)+s.distance});
   const via=Object.entries(by).sort((a,b)=>b[1]-a[1]).slice(0,2).map(x=>x[0]);
-  return{coords:r.geometry.coordinates.map(c=>[c[1],c[0]]),dist:r.distance,dur:r.duration,steps,via};
+  const coords=r.geometry.coordinates.map(c=>[c[1],c[0]]);const cum=[0];for(let i=1;i<coords.length;i++)cum.push(cum[i-1]+hav(coords[i-1],coords[i]));
+  return{coords,cum,dist:r.distance,dur:r.duration,steps,via};
 }
 async function fetchRoutes(a,b,alts){
   const base=`https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}`;
@@ -623,7 +746,7 @@ function onFix(p){
   if(prevPt&&hav(prevPt,[lat,lon])>6){hd=(hd!=null&&!isNaN(hd))?hd:bearing(prevPt,[lat,lon]);prevPt=[lat,lon]}else if(!prevPt)prevPt=[lat,lon];
   if(hd!=null&&!isNaN(hd))heading=hd;
   setMe(lat,lon,nav?heading:null);
-  if(nav)onPos(lat,lon,p.coords.accuracy);
+  if(nav)onPos(lat,lon,p.coords.accuracy,p.coords.speed);
 }
 
 /* ====================== routes UI ====================== */
@@ -711,6 +834,7 @@ async function choiceDialog(my){
       sayInfo(`${U().heard}: ${a[0]}`,'🎤',3000);
       if(parseCmd(a)==='start')break;
       const idx=parseChoice(a,routes.length);
+      if(idx>=0&&has(a,ASKHOW)){await speak(describeRoute(idx));attempt--;continue}
       if(idx>=0){selectRoute(idx,false);const P=SP();await speak(P.chosen(P.ord[idx]));break}
       await speak(SP().ask);
     }
@@ -748,6 +872,8 @@ async function voiceMain(){
 }
 async function voiceNavCmd(){
   const a=await listen();if(!a)return;sayInfo('');
+  const it=understand(a,true);
+  if(it){await agentDo(it);return}
   const c=parseCmd(a);
   if(c==='stop')stopNav(false);
   else if(c==='repeat')repeatInstr();
@@ -771,7 +897,7 @@ function icon(st){const t=st.maneuver.type,m=st.maneuver.modifier||'';
   if(m.includes('sharp')&&m.includes('left'))return '↙';if(m.includes('sharp')&&m.includes('right'))return '↘';
   if(m.includes('slight')&&m.includes('left'))return '↖';if(m.includes('slight')&&m.includes('right'))return '↗';
   if(m.includes('left'))return '⬅';if(m.includes('right'))return '➡';return '⬆'}
-const newNav=route=>({route,k:1,far:false,near:false,now:false,minD:1e9,off:0,busy:false,lastRe:0,sim:false});
+const newNav=route=>({route,k:1,far:false,near:false,now:false,minD:1e9,off:0,busy:false,lastRe:0,sim:false,pi:0,s:0,ci:0,cams:[],nextTip:3000,tipBusy:false,kmh:null});
 
 async function startNav(sim){
   if(!routes.length)return;
@@ -780,7 +906,7 @@ async function startNav(sim){
   const c1=L.polyline(route.coords,{color:'#fff',weight:12,opacity:.95,lineCap:'round',interactive:false}).addTo(map);
   const c2=L.polyline(route.coords,{color:'#1a73e8',weight:8,opacity:1,lineCap:'round',interactive:false}).addTo(map);
   polys=[c1,c2];
-  nav=newNav(route);nav.sim=sim;follow=true;prevPt=null;
+  nav=newNav(route);nav.sim=sim;follow=true;prevPt=null;navInit();
   setView('nav');sayInfo('');
   const P=SP(),L2=spokenLang();
   let t=P.started+' '+act(L2,route.steps[0])+'.';
@@ -795,7 +921,7 @@ async function startNav(sim){
 function stopNav(silent){
   if(simT){clearInterval(simT);simT=null}
   try{wake&&wake.release()}catch(e){}wake=null;
-  const was=!!nav;nav=null;muted=false;$('nbMute').textContent='🔊';
+  const was=!!nav;nav=null;muted=false;$('nbMute').textContent='🔊';if(was)navCleanup();
   if(was){startWatch(false);setMe(cur?cur.lat:0,cur?cur.lon:0,null)}
   if(was&&!silent){stopTTS();speak(SP().stopped)}
   if(was){clearRoutes();if(routes.length&&!silent){drawRoutes();renderRoutes();setView('routes')}else setView('home')}
@@ -818,9 +944,10 @@ function repeatInstr(){
   if(!nav||!cur)return;const st=nav.route.steps[nav.k];if(!st)return;
   const P=SP();say(P.inD(P.d(hav([cur.lat,cur.lon],[st.maneuver.location[1],st.maneuver.location[0]])),act(spokenLang(),st)));
 }
-async function onPos(lat,lon,acc){
+async function onPos(lat,lon,acc,spd){
   if(!nav)return;
   setMe(lat,lon,heading);
+  navTick(lat,lon,spd);
   if(follow){const z=map.getZoom();map.setView([lat,lon],z<16?17:z,{animate:true,duration:.6})}
   const p=[lat,lon],steps=nav.route.steps;
   for(let guard=0;guard<3;guard++){
@@ -849,7 +976,7 @@ async function onPos(lat,lon,acc){
       const old=nav;nav=newNav(rs[0]);nav.sim=old.sim;nav.lastRe=old.lastRe;
       clearRoutes();
       polys=[L.polyline(rs[0].coords,{color:'#fff',weight:12,opacity:.95,lineCap:'round',interactive:false}).addTo(map),L.polyline(rs[0].coords,{color:'#1a73e8',weight:8,lineCap:'round',interactive:false}).addTo(map)];
-      routes=[rs[0]];selIdx=0;
+      routes=[rs[0]];selIdx=0;navRouteChanged();
       if(nav.sim){clearInterval(simT);simT=null;runSim(lat,lon)}
     }else if(nav)nav.busy=false;
   }
@@ -859,16 +986,343 @@ function runSim(){
   const c=nav.route.coords;const cum=[0];for(let i=1;i<c.length;i++)cum.push(cum[i-1]+hav(c[i-1],c[i]));
   let s=0,prev=null;
   simT=setInterval(()=>{
-    s=Math.min(s+45,cum[cum.length-1]);
+    s=Math.min(s+22,cum[cum.length-1]);
     let i=1;while(i<cum.length-1&&cum[i]<s)i++;
     const seg=cum[i]-cum[i-1]||1,t=(s-cum[i-1])/seg;
     const la=c[i-1][0]+(c[i][0]-c[i-1][0])*t,lo=c[i-1][1]+(c[i][1]-c[i-1][1])*t;
     if(prev&&hav(prev,[la,lo])>2)heading=bearing(prev,[la,lo]);
     prev=[la,lo];cur={lat:la,lon:lo};curT=Date.now();
-    onPos(la,lo,5);
+    onPos(la,lo,5,22);
     if(s>=cum[cum.length-1]){clearInterval(simT);simT=null}
   },1000);
 }
+
+/* ====================== driving assistant: alerts, voice agent, search ahead ====================== */
+const opts={agent:LS.get('agent')!=='0',cams:LS.get('cams')!=='0',tips:LS.get('tips')!=='0'};
+const camLayer=L.layerGroup().addTo(map);
+const OVP=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
+async function ovp(q,ms){
+  for(const h of OVP){
+    try{return await fetchJSON(h,ms||22000,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q)})}catch(e){}
+  }
+  return null;
+}
+const dmeters=(a,b,c,d)=>{const k=Math.cos(rad(a));return Math.hypot((d-b)*k*111320,(c-a)*111320)};
+const polyStr=pts=>pts.map(p=>p[0].toFixed(5)+','+p[1].toFixed(5)).join(',');
+function nearestIdx(route,lat,lon,from,to){
+  let bi=-1,bd=1e12;const k=Math.cos(rad(lat));
+  const a=Math.max(0,from),b=Math.min(route.coords.length-1,to);
+  for(let i=a;i<=b;i++){const c=route.coords[i];const d=Math.hypot((c[1]-lon)*k,c[0]-lat);if(d<bd){bd=d;bi=i}}
+  return{i:bi,d:bd*111320};
+}
+function parseSpeed(v){if(!v)return null;const m=String(v).match(/(\d+)\s*(mph)?/i);if(!m)return null;let n=+m[1];if(m[2])n=Math.round(n*1.609);return n>=10&&n<=200?n:null}
+
+/* speed cameras / signal cameras / checkpoints that lie on the route (OpenStreetMap data) */
+async function loadCams(route){
+  const out=[];const n=route.coords.length;let i0=0;
+  for(let ch=0;ch<6&&i0<n-1;ch++){
+    const pts=[];let last=-1e9,i=i0;
+    for(;i<n&&pts.length<180;i++){if(route.cum[i]-last>=700||i===n-1){pts.push(route.coords[i]);last=route.cum[i]}}
+    const done=i>=n;i0=i-1;
+    if(pts.length<2){if(done)break;continue}
+    const P=polyStr(pts);
+    const q=`[out:json][timeout:25];(node(around:80,${P})["highway"="speed_camera"];node(around:80,${P})["enforcement"~"^(maxspeed|average_speed|speed|traffic_signals)$"];node(around:80,${P})["barrier"="checkpoint"];)->.c;.c out body;way(around.c:30)["highway"]["maxspeed"];out tags geom;`;
+    const j=await ovp(q);
+    if(j&&j.elements){
+      const ways=j.elements.filter(e=>e.type==='way'&&e.geometry);
+      for(const e of j.elements){
+        if(e.type!=='node'||e.lat==null)continue;
+        const t=e.tags||{};let type=null;
+        if(t.highway==='speed_camera'||/^(maxspeed|average_speed|speed)$/.test(t.enforcement||''))type='speed';
+        else if(t.enforcement==='traffic_signals')type='red';
+        else if(t.barrier==='checkpoint')type='check';
+        if(!type)continue;
+        if(distToLine([e.lat,e.lon],route.coords)>45)continue;
+        let lim=type==='speed'?parseSpeed(t.maxspeed):null;
+        if(type==='speed'&&!lim){let bd=40;for(const w of ways){const ms=parseSpeed(w.tags&&w.tags.maxspeed);if(!ms||w.geometry.length<2)continue;const d=distToLine([e.lat,e.lon],w.geometry.map(g=>[g.lat,g.lon]));if(d<bd){bd=d;lim=ms}}}
+        const ni=nearestIdx(route,e.lat,e.lon,0,n-1);
+        out.push({lat:e.lat,lon:e.lon,type,lim,s:route.cum[ni.i]});
+      }
+    }
+    if(done)break;
+  }
+  out.sort((a,b)=>a.s-b.s);
+  return out.filter((c,i)=>!(i&&c.type===out[i-1].type&&Math.abs(c.s-out[i-1].s)<40));
+}
+
+/* user reports (stored on this phone only) */
+const REPTTL={police:6*3600e3,camera:24*3600e3,hazard:3*3600e3};
+function getReports(){try{const a=JSON.parse(LS.get('reports')||'[]');const now=Date.now();return a.filter(r=>now-r.t<(REPTTL[r.type]||3600e3))}catch(e){return[]}}
+function addReport(type){
+  if(!cur){say(SP().noGps);return false}
+  const a=getReports();a.push({type,lat:cur.lat,lon:cur.lon,t:Date.now()});LS.set('reports',JSON.stringify(a.slice(-200)));return true;
+}
+function reportsOnRoute(route){
+  return getReports().filter(r=>distToLine([r.lat,r.lon],route.coords)<=45).map(r=>({type:'rep',rt:r.type,lat:r.lat,lon:r.lon,s:route.cum[nearestIdx(route,r.lat,r.lon,0,route.coords.length-1).i]}));
+}
+async function navRouteChanged(){
+  const my=nav;if(!my)return;
+  my.cams=[];my.ci=0;camLayer.clearLayers();
+  let cams=[];try{cams=await loadCams(my.route)}catch(e){}
+  if(nav!==my)return;
+  my.route.cams=cams;
+  my.cams=cams.concat(reportsOnRoute(my.route)).sort((a,b)=>a.s-b.s);my.ci=0;
+  my.cams.forEach(c=>L.marker([c.lat,c.lon],{icon:pinIcon(c.type==='rep'?(c.rt==='police'?'👮':c.rt==='hazard'?'⚠️':'📷'):(c.type==='check'?'🚧':'📷'),true),interactive:false}).addTo(camLayer));
+  if(my.cams.length&&opts.cams)speak(SP().camsOnRoute(my.cams.length));
+}
+function alertText(c,P,d,short){
+  if(c.type==='rep')return c.rt==='police'?P.policeAhead(d):c.rt==='hazard'?P.hazardAhead(d):P.camAhead(d,null);
+  if(c.type==='red')return P.redAhead(d);
+  if(c.type==='check')return P.checkAhead(d);
+  return short?P.camNear(c.lim):P.camAhead(d,c.lim);
+}
+function navTick(lat,lon,spd){
+  const r=nav.route;
+  const w=nearestIdx(r,lat,lon,nav.pi-5,nav.pi+500);
+  if(w.i>=0&&w.d<250){nav.pi=w.i;nav.s=r.cum[w.i]}
+  nav.kmh=(spd!=null&&!isNaN(spd)&&spd>=0)?Math.round(spd*3.6):null;
+  $('spdV').textContent=nav.kmh==null?'–':nav.kmh;
+  const cams=nav.cams||[],P=SP();let lim=null;
+  while(nav.ci<cams.length&&cams[nav.ci].s<nav.s-30)nav.ci++;
+  for(let j=nav.ci;j<cams.length;j++){
+    const c=cams[j],ds=c.s-nav.s;
+    if(ds>1500)break;
+    if(c.type==='speed'&&c.lim&&lim==null)lim=c.lim;
+    if(!opts.cams)continue;
+    const dt=P.d(Math.max(100,Math.round(ds/100)*100));
+    if(!c.a2&&ds<=350&&ds>-20){c.a1=c.a2=true;say(alertText(c,P,dt,true))}
+    else if(!c.a1&&ds<=1000&&ds>350){c.a1=true;say(alertText(c,P,dt,false))}
+    if(c.type==='speed'&&c.lim&&nav.kmh!=null&&ds<600&&ds>0&&nav.kmh>c.lim+8&&!c.ov){c.ov=true;say(P.overSpeed(c.lim))}
+  }
+  $('lim').style.display=lim?'flex':'none';if(lim)$('limV').textContent=lim;
+  if(opts.tips&&nav.s>=nav.nextTip&&!nav.tipBusy)autoTip();
+}
+function navInit(){
+  camLayer.clearLayers();$('lim').style.display='none';$('spdV').textContent='–';
+  navRouteChanged();
+  if(opts.agent&&SR)agentStart();
+  renderOpts();
+}
+function navCleanup(){agentStop();camLayer.clearLayers();agent.pending=null}
+
+/* places along the remaining route / around me (OpenStreetMap via Overpass) */
+const CUIS={indian:/ഇന്ത്യൻ|indian|هندي/i,arab:/അറബി|arabic|عربي|mandi|മന്തി|kabsa|കബ്സ|كبسة|مندي/i,chinese:/ചൈനീസ്|chinese|صيني/i,pizza:/പിസ|pizza|بيتزا/i,burger:/ബർഗർ|burger|برجر/i,seafood:/സീഫുഡ്|seafood|മീൻ|fish|مأكولات بحرية/i,japanese:/ജാപ്പനീസ്|japanese|sushi|സുഷി|ياباني/i,pakistani:/പാകിസ്ഥാനി|pakistani|باكستاني/i,kerala:/കേരള|മലബാർ|malabar|kerala|mallu/i};
+function filt(cat,cuis){
+  let f=CATS[cat].f;
+  if(cat==='food'&&cuis)f+=cuis==='kerala'?'["name"~"kerala|malabar|calicut|kozhikode|mallu|കേരള",i]':`["cuisine"~"${cuis}",i]`;
+  return f;
+}
+function catOf(t){
+  if(t.amenity==='fuel')return 'fuel';
+  if(t.amenity==='place_of_worship'&&t.religion==='muslim')return 'mosque';
+  if(/^(restaurant|fast_food|cafe)$/.test(t.amenity||''))return 'food';
+  return null;
+}
+const nameOf=t=>t['name:'+lang]||t.name||t['name:en']||t.brand||t.operator||'';
+async function aheadPois(catList,cuis,km){
+  const r=nav.route,pi=nav.pi;const pts=[];let last=-1e9,end=pi;
+  for(let i=pi;i<r.coords.length;i++){const s=r.cum[i]-r.cum[pi];if(s>km*1000)break;end=i;if(r.cum[i]-last>=500||i===pi){pts.push(r.coords[i]);last=r.cum[i]}}
+  if(pts.length<2)return[];
+  const P=polyStr(pts);
+  let q='[out:json][timeout:25];(';
+  catList.forEach(c=>{q+=`nwr(around:300,${P})${filt(c,cuis)};`});
+  q+=');out center 80;';
+  const j=await ovp(q);if(!j)return null;
+  const win=r.coords.slice(pi,end+2),res=[];
+  for(const e of j.elements||[]){
+    const lat=e.lat!=null?e.lat:(e.center&&e.center.lat),lon=e.lon!=null?e.lon:(e.center&&e.center.lon);
+    if(lat==null)continue;
+    if(distToLine([lat,lon],win)>350)continue;
+    const t=e.tags||{};const cat=catList.length===1?catList[0]:catOf(t);if(!cat)continue;
+    const ni=nearestIdx(r,lat,lon,pi,end+1);
+    res.push({lat,lon,cat,name:nameOf(t),along:r.cum[ni.i]-r.cum[pi]});
+  }
+  res.sort((a,b)=>a.along-b.along);
+  return res;
+}
+async function nearPois(cat,cuis){
+  if(!cur)return[];let r=CATS[cat].r;
+  for(let i=0;i<2;i++){
+    const j=await ovp(`[out:json][timeout:20];nwr(around:${r},${cur.lat},${cur.lon})${filt(cat,cuis)};out center 40;`,18000);
+    const list=((j&&j.elements)||[]).map(e=>({lat:e.lat!=null?e.lat:(e.center&&e.center.lat),lon:e.lon!=null?e.lon:(e.center&&e.center.lon),name:nameOf(e.tags||{})})).filter(x=>x.lat!=null);
+    if(list.length){list.forEach(x=>{x.d=hav([cur.lat,cur.lon],[x.lat,x.lon])});list.sort((a,b)=>a.d-b.d);return list}
+    r*=3;
+  }
+  return[];
+}
+async function aheadSummary(km){
+  const list=await aheadPois(['fuel','mosque','food'],null,km);
+  if(!list||!list.length)return null;
+  const best={};list.forEach(x=>{if(!best[x.cat])best[x.cat]=x});
+  return Object.values(best).sort((a,b)=>a.along-b.along);
+}
+function sumText(items){
+  const P=SP(),u=T[spokenLang()].ui;let t=P.aheadSum;
+  items.forEach(x=>{t+=' '+P.sumItem(P.d(Math.max(100,Math.round(x.along/100)*100)),u.cats[x.cat],x.name)});
+  return t;
+}
+async function autoTip(){
+  const my=nav;my.tipBusy=true;my.nextTip=my.s+25000;
+  try{const items=await aheadSummary(30);if(nav===my&&items&&items.length)speak(sumText(items))}catch(e){}
+  my.tipBusy=false;
+}
+async function handlePoi(it){
+  const P=SP(),u=T[spokenLang()].ui,cn=u.cats[it.cat];
+  sayInfo(U().searching,'🔎',0);
+  let list=null,mode=it.mode;
+  if(mode==='along'){list=await aheadPois([it.cat],it.cuis,60);if(!list||!list.length)mode='near'}
+  if(mode==='near'){list=await nearPois(it.cat,it.cuis)}
+  sayInfo('');
+  if(!list||!list.length){say(P.poiNone(cn));return}
+  const seen=new Set(),top=[];
+  for(const x of list){const k=(x.name||'')+Math.round(x.lat*500);if(seen.has(k))continue;seen.add(k);top.push(x);if(top.length>=3)break}
+  let t=mode==='along'?P.poiIntroAlong(cn):P.poiIntroNear(cn);
+  const rt=nav?nav.route:null;
+  top.forEach((x,i)=>{
+    const nm=x.name||cn;
+    if(mode==='along'){const tm=rt?P.t(rt.dur*(x.along/rt.dist)):'';t+=' '+P.poiAlong(i+1,P.d(Math.max(100,Math.round(x.along/100)*100)),tm,nm)}
+    else t+=' '+P.poiNear(i+1,P.d(x.d),nm);
+  });
+  pins.clearLayers();top.forEach(x=>L.marker([x.lat,x.lon],{icon:pinIcon(CATS[it.cat].ic,true),interactive:false}).addTo(pins));
+  agent.pending={type:'go',poi:top[0],until:Date.now()+30000};
+  say(t+' '+P.goThere);
+}
+
+/* alternative routes: how would the other way be? */
+function sameRoute(a,b){const n=a.coords.length;for(let i=1;i<=5;i++){const p=a.coords[Math.floor(n*i/6)];if(distToLine(p,b.coords)>60)return false}return true}
+async function handleAlt(){
+  const P=SP();
+  if(!cur||!dest){say(P.noGps);return}
+  sayInfo(U().routing,'🧭',0);
+  const rs=await fetchRoutes(cur,dest,true);sayInfo('');
+  if(!nav)return;
+  const remD=Math.max(0,nav.route.dist-nav.s),remT=nav.route.dur*remD/nav.route.dist;
+  const alts=rs.filter(r=>!sameRoute(r,nav.route));
+  let t=P.altHead(P.d(remD),P.t(remT));
+  if(!alts.length){say(t+' '+P.altNone);return}
+  alts.slice(0,2).forEach((r,i)=>{
+    const df=r.dur-remT;
+    const diff=Math.abs(df)<90?P.diffSame:(df>0?P.diffMore(P.t(df)):P.diffLess(P.t(-df)));
+    t+=' '+P.altItem(P.ord[i],r.via.length?P.via(r.via):'',P.d(r.dist),P.t(r.dur),diff);
+  });
+  const best=alts.reduce((b,r)=>r.dur<b.dur?r:b);
+  agent.pending={type:'switch',route:best,until:Date.now()+30000};
+  say(t+' '+P.switchAsk);
+}
+function switchRoute(route){
+  const old=nav;clearRoutes();
+  nav=newNav(route);nav.sim=old.sim;nav.lastRe=old.lastRe;
+  polys=[L.polyline(route.coords,{color:'#fff',weight:12,opacity:.95,lineCap:'round',interactive:false}).addTo(map),L.polyline(route.coords,{color:'#1a73e8',weight:8,opacity:1,lineCap:'round',interactive:false}).addTo(map)];
+  routes=[route];selIdx=0;navRouteChanged();
+  say(SP().switched+' '+act(spokenLang(),route.steps[0]));
+  if(nav.sim){clearInterval(simT);simT=null;runSim()}
+}
+function describeRoute(i){
+  const P=SP(),r=routes[i],b=routes[selIdx];let df='';
+  if(i!==selIdx){const d=r.dur-b.dur;df=Math.abs(d)<90?P.diffSame:(d>0?P.diffMore(P.t(d)):P.diffLess(P.t(-d)))}
+  if(r.cams)df+=(df?', ':'')+P.camCount(r.cams.length);
+  return P.descRoute(P.ord[i],r.via.length?P.via(r.via):'',P.d(r.dist),P.t(r.dur),df);
+}
+
+/* ---------- understanding what the driver says ---------- */
+const WAKE=/ഷ[ബെ]ീ|ഷെബി|ഷബി|shab+[ei]+|sheb+[ei]+|شبي|hey map|ഹേ മാപ്പ്/i;
+const YES=/(^|\s)(yes|yeah|ok|okay|sure)(\s|$)|ശരി|അതെ|ഓക്കേ|മാറ്റ|പോകാം|കാണിക്ക|نعم|أجل|ايوه/i;
+const NO=/(^|\s)(no|nope)(\s|$)|വേണ്ട|അല്ല|ഇല്ല|(^|\s)لا(\s|$)/i;
+const QRE=/എവിടെ|ഉണ്ടോ|ഉണ്ടാ|അടുത്ത|മുന്നിൽ|വഴിയിൽ|ഏതാണ്|where|any\b|nearest|nearby|ahead|find|is there|are there|on the way|along|هل|أين|وين|قريب|أقرب|أمامنا|\?/i;
+const QRE2=/ഉണ്ടോ|ഉണ്ടാ|ഉണ്ടാകുമോ|എവിടെ|എത്ര|any\b|is there|are there|where|how many|هل|أين|كم|\?/i;
+const ASKHOW=/എങ്ങനെ|how|better|നല്ലത്|compare|കുറിച്ച്|about|كيف|أفضل/i;
+function understand(alts,force){
+  const s=alts.map(a=>a.toLowerCase());const any=re=>s.some(x=>re.test(x));
+  const wake=any(WAKE)||!!force;
+  if(agent.pending&&Date.now()<agent.pending.until){if(any(NO))return{t:'no'};if(any(YES))return{t:'yes'}}
+  if(any(/ആവർത്ത|ആവര്‍ത്ത|വീണ്ടും പറ|repeat|say again|كرر|أعد/))return{t:'repeat'};
+  if(any(/(നാവിഗേഷൻ|യാത്ര|navigation|trip|الملاحة).*(നിർത്ത|നിര്‍ത്ത|stop|end|cancel|إيقاف)/)||(wake&&any(/നിർത്ത|നിര്‍ത്ത|\bstop\b|cancel|إيقاف/)))return{t:'stop'};
+  if(any(/പോലീസ്|police|شرطة|ചെക്കിങ്|checking|ചെക്ക് ?പോയിന്റ്|checkpoint|ക്യാമറ|camera|كاميرا|ساهر|saher/)){
+    if(any(QRE2))return{t:'alerts'};
+    const type=any(/ക്യാമറ|camera|كاميرا|ساهر|saher/)&&!any(/പോലീസ്|police|شرطة|ചെക്ക്|check/)?'camera':'police';
+    return{t:'report',type};
+  }
+  if(any(/മറ്റ(ൊ)?രു? ?വഴി|വേറെ ?വഴി|വേറൊരു വഴി|ബദൽ|other route|another route|alternative|alternate|different route|طريق آخر|طريق بديل/))return{t:'alt'};
+  if(any(/(ആ|ഈ|രണ്ടാമത്തെ|ഒന്നാമത്തെ) ?വഴി/)&&any(/എങ്ങനെ|പോയാൽ|നല്ലത്|വേഗം|എത്ര|how|better|faster|compare|worth|أفضل/))return{t:'alt'};
+  if(any(/എത്ര ?(ദൂരം|സമയം|കിലോമീറ്റർ|നേരം)|ബാക്കി|എപ്പോൾ എത്തും|എത്താൻ എത്ര|how (far|long)|\beta\b|remaining|when (will|do) we arrive|كم باقي|متى نصل/))return{t:'status'};
+  if(any(/(സ്പീഡ്|വേഗത|speed|سرعة)/)&&any(/എത്ര|how fast|what'?s|what is|كم/))return{t:'speed'};
+  if(any(/മുന്നിൽ (എന്തൊക്കെ|എന്താ)|മുന്നോട്ട് എന്തൊക്കെ|what'?s ahead|what is ahead|ahead of us|ما أمامنا/))return{t:'ahead'};
+  let cat=null;for(const c in CATRE){if(any(CATRE[c])){cat=c;break}}
+  let cuis=null;for(const k in CUIS){if(any(CUIS[k])){cuis=k;break}}
+  if(!cat&&cuis)cat='food';
+  if(cat&&(force||wake||any(QRE)))return{t:'poi',cat,cuis:cat==='food'?cuis:null,mode:any(NEAR)?'near':'along'};
+  if(wake&&!force)return{t:'unk'};
+  return null;
+}
+async function agentDo(it){
+  if(!nav&&it.t!=='unk')return;
+  const P=SP();
+  switch(it.t){
+    case 'repeat':repeatInstr();break;
+    case 'stop':stopNav(false);break;
+    case 'report':if(addReport(it.type))say(P.reported(T[spokenLang()].ui.rep[it.type]));break;
+    case 'alerts':{
+      const cams=(nav.cams||[]).filter(c=>c.s>nav.s&&c.s-nav.s<10000).slice(0,4);
+      if(!cams.length){say(P.noAlerts);break}
+      let t=P.alertsHead;cams.forEach(c=>{t+=' '+alertText(c,P,P.d(Math.max(100,Math.round((c.s-nav.s)/100)*100)),false)});
+      say(t);break}
+    case 'alt':await handleAlt();break;
+    case 'status':{
+      const rem=Math.max(0,nav.route.dist-nav.s),tm=nav.route.dur*rem/nav.route.dist;
+      const eta=new Date(Date.now()+tm*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+      say(P.status(P.d(rem),P.t(tm),eta));break}
+    case 'speed':{const nx=(nav.cams||[]).find(c=>c.type==='speed'&&c.lim&&c.s>nav.s);say(P.speedNow(nav.kmh!=null?nav.kmh:'?',nx?nx.lim:null));break}
+    case 'ahead':{
+      sayInfo(U().searching,'🔎',0);const items=await aheadSummary(40);sayInfo('');
+      say(items&&items.length?sumText(items):P.aheadNone);break}
+    case 'poi':await handlePoi(it);break;
+    case 'yes':{
+      const pd=agent.pending;agent.pending=null;if(!pd)break;
+      if(pd.type==='switch')switchRoute(pd.route);
+      else if(pd.type==='go'){const my=++flow;stopNav(true);goTo(pd.poi,[pd.poi],true,my,true)}
+      break}
+    case 'no':agent.pending=null;break;
+    case 'unk':say(P.unk);break;
+  }
+}
+
+/* ---------- always-listening agent ---------- */
+const agent={on:false,rec:null,speaking:0,hold:0,pending:null,fails:0};
+function agentAbort(){try{agent.rec&&agent.rec.abort()}catch(e){}}
+function agentHold(n){agent.hold=Math.max(0,agent.hold+n);if(n>0)agentAbort();else if(agent.hold===0)setTimeout(agentLoop,500)}
+function agentStart(){if(!SR||!nav)return;agent.on=true;agent.fails=0;agentLoop();renderOpts()}
+function agentStop(){agent.on=false;agentAbort();agent.rec=null;renderOpts()}
+function agentLoop(){
+  if(!agent.on||!nav||!opts.agent||agent.rec||rec||agent.speaking>0||agent.hold>0)return;
+  const r=new SR();agent.rec=r;r.lang=REC[lang];r.continuous=true;r.interimResults=false;r.maxAlternatives=3;
+  r.onstart=()=>renderOpts();
+  r.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){const rs=e.results[i];if(!rs.isFinal)continue;const a=[];for(let k=0;k<rs.length;k++)a.push(rs[k].transcript.trim());agentHear(a)}};
+  r.onerror=e=>{
+    if(e.error==='not-allowed'||e.error==='service-not-allowed'){agent.on=false;sayInfo(U().micDenied,'⚠️',6000)}
+    else if(e.error!=='no-speech'&&e.error!=='aborted')agent.fails++;
+  };
+  r.onend=()=>{agent.rec=null;renderOpts();if(agent.on&&nav&&agent.fails<8)setTimeout(agentLoop,agent.speaking?600:300)};
+  try{r.start()}catch(e){agent.rec=null;setTimeout(agentLoop,1000)}
+}
+async function agentHear(alts){
+  if(!nav)return;
+  const it=understand(alts,false);if(!it)return;
+  sayInfo('🎙️ '+alts[0],'🎙️',2500);
+  try{await agentDo(it)}catch(e){}
+}
+function renderOpts(){
+  const u=U();
+  const set=(id,txt,on,live)=>{const e=$(id);e.textContent=txt;e.classList.toggle('on',!!on);e.classList.toggle('live',!!live)};
+  set('optAgent','🎙️ '+u.agent,opts.agent,!!agent.rec);
+  set('optCams','📷 '+u.cams,opts.cams);
+  set('optTips','💡 '+u.tips,opts.tips);
+  $('repPolice').textContent='👮 '+u.rep.police;$('repHaz').textContent='⚠️ '+u.rep.hazard;
+}
+$('optAgent').onclick=()=>{opts.agent=!opts.agent;LS.set('agent',opts.agent?'1':'0');if(opts.agent)agentStart();else agentStop();renderOpts()};
+$('optCams').onclick=()=>{opts.cams=!opts.cams;LS.set('cams',opts.cams?'1':'0');renderOpts()};
+$('optTips').onclick=()=>{opts.tips=!opts.tips;LS.set('tips',opts.tips?'1':'0');renderOpts()};
+$('repPolice').onclick=()=>{if(addReport('police'))say(SP().reported(T[spokenLang()].ui.rep.police))};
+$('repHaz').onclick=()=>{if(addReport('hazard'))say(SP().reported(T[spokenLang()].ui.rep.hazard))};
 
 /* ====================== search box & suggestions ====================== */
 let sgT=null,sgSeq=0;
@@ -914,7 +1368,7 @@ function renderChips(){
 }
 function applyLang(){
   document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
-  $('q').placeholder=U().ph;$('lang').value=lang;renderChips();
+  $('q').placeholder=U().ph;$('lang').value=lang;renderChips();renderOpts();
   if(view==='routes'&&dest)renderRoutes();
 }
 $('lang').onchange=e=>{lang=e.target.value;LS.set('lang',lang);warned=false;applyLang();checkVoice()};
