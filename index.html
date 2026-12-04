@@ -18,6 +18,31 @@ html[data-theme=light]{--bg:#fff;--fg:#202124;--mut:#5f6368;--line:#e8eaed;--car
 html[data-theme=dark] .fab.big,html[data-theme=dark] .pri,html[data-theme=dark] #recenter{color:#202124}
 html[data-theme=light] .fab.big,html[data-theme=light] .pri,html[data-theme=light] #recenter{color:#fff}
 @media (prefers-color-scheme:dark){:root{--bg:#202124;--fg:#e8eaed;--mut:#9aa0a6;--line:#3c4043;--card:#303134;--pri:#8ab4f8;--grn:#81c995;--shadow:0 2px 12px rgba(0,0,0,.7)}}
+
+/* ---- UI styles (v2.7): glass / dash / min ---- */
+.rc.sel{background:color-mix(in srgb,var(--pri) 12%,transparent)}
+html[data-ui=glass] #bar,html[data-ui=glass] .chip,html[data-ui=glass] .fab,html[data-ui=glass] #suggest,html[data-ui=glass] #say,html[data-ui=glass] .sv{background:color-mix(in srgb,var(--card) 60%,transparent);-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);border:1px solid rgba(255,255,255,.4);box-shadow:0 6px 22px rgba(0,0,0,.16)}
+html[data-ui=glass] #sheet,html[data-ui=glass] #livePanel,html[data-ui=glass] #navBar{background:color-mix(in srgb,var(--card) 74%,transparent);-webkit-backdrop-filter:blur(22px) saturate(1.6);backdrop-filter:blur(22px) saturate(1.6);border:1px solid rgba(255,255,255,.35);border-bottom:0;border-radius:28px 28px 0 0;box-shadow:0 -6px 30px rgba(0,0,0,.18)}
+html[data-ui=glass] #bar{border-radius:30px}html[data-ui=glass] .chip{border-radius:22px}
+html[data-ui=glass] .fab.big,html[data-ui=glass] .pri{background:linear-gradient(135deg,var(--pri),color-mix(in srgb,var(--pri) 55%,#fff));border:0;box-shadow:0 6px 18px color-mix(in srgb,var(--pri) 45%,transparent)}
+html[data-ui=glass] .rc{border-radius:20px}html[data-ui=glass] .ghost{border-radius:26px;background:color-mix(in srgb,var(--card) 50%,transparent)}
+html[data-ui=glass][data-theme=dark] #bar,html[data-ui=glass][data-theme=dark] .chip,html[data-ui=glass][data-theme=dark] .fab,html[data-ui=glass][data-theme=dark] #sheet,html[data-ui=glass][data-theme=dark] #livePanel,html[data-ui=glass][data-theme=dark] #navBar,html[data-ui=glass][data-theme=dark] #say,html[data-ui=glass][data-theme=dark] #suggest{border-color:rgba(255,255,255,.12)}
+html[data-ui=dash]{--bg:#070b11;--fg:#e6f1ff;--mut:#7d8fa3;--line:#1b2733;--card:#0d141d;--pri:#00e5ff;--grn:#39ff88;--shadow:0 0 0 1px #1b2733,0 4px 18px rgba(0,229,255,.12)}
+html[data-ui=dash] .fab.big,html[data-ui=dash] .pri,html[data-ui=dash] #recenter{color:#00131a;background:var(--pri)}
+html[data-ui=dash] #navBanner{background:#03141c;border:1px solid var(--pri);box-shadow:0 0 20px rgba(0,229,255,.25)}
+html[data-ui=dash] #nbDist{font-size:36px;color:var(--pri);font-variant-numeric:tabular-nums}
+html[data-ui=dash] #navBar b{font-size:30px;font-variant-numeric:tabular-nums}
+html[data-ui=dash] .sv{border:1px solid var(--pri);box-shadow:0 0 14px rgba(0,229,255,.25)}
+html[data-ui=dash] .sv b{font-size:34px;color:var(--pri);font-variant-numeric:tabular-nums}
+html[data-ui=dash] .chip,html[data-ui=dash] #bar,html[data-ui=dash] .fab{border:1px solid #1b2733}
+html[data-ui=dash] #verTag{background:rgba(0,0,0,.6);color:#7d8fa3}
+html[data-ui=min] #bar{border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.14);border:1px solid var(--line)}
+html[data-ui=min] .chip{box-shadow:none;border:1px solid var(--line);border-radius:10px;font-size:13px;padding:7px 11px}
+html[data-ui=min] .fab{width:42px;height:42px;font-size:19px;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+html[data-ui=min] .fab.big{width:56px;height:56px;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+html[data-ui=min] #sheet,html[data-ui=min] #livePanel,html[data-ui=min] #navBar{border-radius:16px 16px 0 0;box-shadow:0 -1px 8px rgba(0,0,0,.18)}
+html[data-ui=min] .pri,html[data-ui=min] .ghost{border-radius:12px;box-shadow:none}
+html[data-ui=min] .rc{border-radius:10px}html[data-ui=min] #say{border-radius:10px;box-shadow:0 1px 6px rgba(0,0,0,.2)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,-apple-system,"Noto Sans Malayalam","Noto Sans Arabic",Roboto,sans-serif;color:var(--fg);background:var(--bg)}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
@@ -608,9 +633,12 @@ TILES.tt=ttBase()||L.layerGroup();
 const MODES=['map','sat','s2','tt'];
 let tileMode=MODES.includes(LS.get('tiles'))?LS.get('tiles'):'map';if(tileMode==='tt'&&!LS.get('ttkey'))tileMode='map';
 TILES[tileMode].addTo(map);
-function themeIsDark(){const m=LS.get('theme')||'auto';if(m==='dark')return true;if(m==='light')return false;
+const ACC={blue:['#1a73e8','#8ab4f8'],teal:['#0d9488','#2dd4bf'],violet:['#7c3aed','#a78bfa'],orange:['#ea580c','#fb923c']};
+function themeIsDark(){if((LS.get('ui')||'classic')==='dash')return true;const m=LS.get('theme')||'auto';if(m==='dark')return true;if(m==='light')return false;
   const d=new Date(),h=d.getHours()+d.getMinutes()/60;return h>=18||h<5.5}
-function applyTheme(){const dk=themeIsDark();document.documentElement.dataset.theme=dk?'dark':'light';
+function applyTheme(){const dk=themeIsDark(),ui=LS.get('ui')||'classic',ac=LS.get('accent')||'blue',r=document.documentElement;
+  r.dataset.theme=dk?'dark':'light';r.dataset.ui=ui;
+  if(ui==='dash'||ac==='blue'||!ACC[ac])r.style.removeProperty('--pri');else r.style.setProperty('--pri',dk?ACC[ac][1]:ACC[ac][0]);
   try{const el=TILES.map.getContainer&&TILES.map.getContainer();if(el)el.classList.toggle('darkTiles',dk)}catch(e){}}
 TILES.map.on('add',applyTheme);applyTheme();setInterval(applyTheme,300000);
 const modeMsg={tt:'🗺️ TomTom മാപ്പ് (പുതിയ കെട്ടിടങ്ങൾ/സ്ഥലങ്ങൾ)',map:'🗺️ മാപ്പ്',sat:'🛰️ Esri സാറ്റലൈറ്റ് (വ്യക്തം, പഴയതാകാം)',s2:'🛰️ Sentinel-2 – 2024 (ഏറ്റവും പുതിയ സൗജന്യം, 10 മീ. വ്യക്തത)'};
@@ -1449,7 +1477,7 @@ $('repAcc').onclick=()=>{if(addReport('accident'))say(SP().reported(T[spokenLang
 
 
 /* ====================== LIVE: traffic, satellite, shared reports, location share ====================== */
-const APP_VERSION='v2.6 · 04 Dec 2026 · build 19';
+const APP_VERSION='v2.7 · 04 Dec 2026 · build 20';
 $('verTag').textContent=APP_VERSION;$('verTag').style.pointerEvents='auto';$('verTag').onclick=()=>openGuide();
 async function forceUpdate(){try{const rs=await navigator.serviceWorker.getRegistrations();for(const x of rs)await x.unregister();const ks=await caches.keys();for(const k of ks)await caches.delete(k)}catch(e){}location.href=location.pathname+'?u='+Date.now()}
 const NTFY='https://ntfy.sh/';
@@ -1590,6 +1618,7 @@ const XCH=[
  {id:'dep',ic:'⏰',l:['ഇറങ്ങേണ്ട സമയം','When to leave','متى أغادر']},
  {id:'fam',ic:'👨‍👩‍👧',l:['ഫാമിലി','Family','العائلة']},
  {id:'badge',ic:'🏆',l:['ബാഡ്ജുകൾ','Badges','الأوسمة']},
+ {id:'style',ic:'🎨',l:['സ്റ്റൈൽ','Style','المظهر']},
  {id:'rpt',ic:'📊',l:['ഡ്രൈവിംഗ് റിപ്പോർട്ട്','Driving report','تقرير القيادة']},
  {id:'theme',ic:'🌓',l:['തീം','Theme','المظهر']}];
 const getPl=k=>{try{return JSON.parse(LS.get('pl_'+k)||'null')}catch(e){return null}};
@@ -1616,6 +1645,7 @@ async function xChip(id,long){
   if(id==='dep')return departPanel();
   if(id==='fam')return grpPanel();
   if(id==='help')return openGuide();
+  if(id==='style')return stylePanel();
   if(id==='badge')return showBadges();
   if(id==='rpt')return showReport();
   if(id==='theme')return cycleTheme();
@@ -2645,6 +2675,29 @@ GUIDE[1].i.push(['🔀','സ്റ്റോപ്പുകൾ ഓട്ടോ �
 GUIDE[6].i.push(['🎬','യാത്രാ റീപ്ലേ വീഡിയോ','Trip replay video','"യാത്രകൾ" ലിസ്റ്റിൽ 🎬 അമർത്തിയാൽ SHABEE കാർ വഴിയിലൂടെ ഓടുന്ന ചെറിയ വീഡിയോ ഉണ്ടാകും; ഷെയർ / ഡൗൺലോഡ് ചെയ്യാം. (Chrome വേണം.)','Tap 🎬 in the Trips list to create a short video of the SHABEE car driving your route; share or download it. (Needs Chrome.)']);
 GUIDE[6].i.push(['🏆','ബാഡ്ജുകൾ','Badges','"ബാഡ്ജുകൾ" ചിപ്പ്: യാത്രകൾ, ദൂരം, സുരക്ഷിത ഡ്രൈവിംഗ്, പുലർകാല/രാത്രി യാത്രകൾ തുടങ്ങിയവയ്ക്ക് ബാഡ്ജുകൾ. പുതിയത് കിട്ടിയാൽ യാത്ര കഴിഞ്ഞ് പറയും.','The "Badges" chip: badges for trips, distance, safe driving, early/night trips and more. You hear about a new badge after a trip.']);
 GUIDE[1].i.forEach(x=>{if(x[1]==='ഒന്നിലധികം സ്റ്റോപ്പുകൾ'){x[3]=x[3].replace('8 വരെ','12 വരെ');x[4]=x[4].replace('up to 8','up to 12')}});
+
+
+/* ====================== v2.7: selectable UI styles ====================== */
+function stylePanel(){
+  const pn=$('livePanel'),cu=LS.get('ui')||'classic',ca=LS.get('accent')||'blue',ct=LS.get('theme')||'auto';
+  const ST=[
+   ['classic','🗺️',['ക്ലാസിക്','Classic','كلاسيك'],['ഇപ്പോഴത്തെ രൂപം','The current look','الشكل الحالي'],'linear-gradient(135deg,#fff,#e8eaed)'],
+   ['glass','🪟',['ഗ്ലാസ്','Glass','زجاجي'],['സുതാര്യ കാർഡുകൾ, വലിയ വളഞ്ഞ ബട്ടണുകൾ','Frosted cards, big rounded buttons','بطاقات شفافة'],'linear-gradient(135deg,#9ec5ff,#e9d5ff)'],
+   ['dash','🚘',['ഡാഷ്ബോർഡ്','Dashboard','لوحة القيادة'],['കാർ ഡിസ്പ്ലേ പോലെ: ഇരുണ്ട, നിയോൺ, വലിയ അക്കങ്ങൾ','Car-display look: dark, neon, big numbers','داكن نيون'],'linear-gradient(135deg,#070b11,#00e5ff)'],
+   ['min','⬜',['മിനിമൽ','Minimal','بسيط'],['വളരെ ലളിതം, നേർത്ത വരകൾ','Very simple, thin lines','بسيط جدا'],'linear-gradient(135deg,#fff,#f1f3f4)']];
+  const AC=[['blue','#1a73e8',['നീല','Blue','أزرق']],['teal','#0d9488',['ടീൽ','Teal','أخضر مزرق']],['violet','#7c3aed',['വയലറ്റ്','Violet','بنفسجي']],['orange','#ea580c',['ഓറഞ്ച്','Orange','برتقالي']]];
+  pn.innerHTML=`<h3>🎨 ${X(['സ്റ്റൈൽ തിരഞ്ഞെടുക്കൂ','Choose a style','اختر المظهر'])}</h3>`+
+   ST.map(x=>`<div class="lr" data-ui="${x[0]}" style="cursor:pointer;${cu===x[0]?'background:color-mix(in srgb,var(--pri) 14%,transparent);border-radius:12px':''}"><span style="width:44px;height:44px;border-radius:12px;background:${x[4]};border:1px solid rgba(128,128,128,.4);display:flex;align-items:center;justify-content:center;font-size:22px;flex:none">${x[1]}</span><b>${X(x[2])}<small>${X(x[3])}</small></b>${cu===x[0]?'<span>✅</span>':''}</div>`).join('')+
+   `<div class="lr" style="${cu==='dash'?'opacity:.45':''}"><b>${X(['ആക്സൻ്റ് നിറം','Accent colour','اللون'])}${cu==='dash'?'<small>'+X(['ഡാഷ്ബോർഡിൽ നിയോൺ നിറം','Dashboard uses neon','نيون'])+'</small>':''}</b>${AC.map(a=>`<button data-ac="${a[0]}" aria-label="${a[2][1]}" style="width:34px;height:34px;border-radius:50%;background:${a[1]};border:${ca===a[0]?'3px solid var(--fg)':'3px solid transparent'}"></button>`).join('')}</div>`+
+   `<div class="lr"><b>${X(['പകൽ / രാത്രി','Day / night','نهار/ليل'])}${cu==='dash'?'<small>'+X(['ഡാഷ്ബോർഡ് എപ്പോഴും ഡാർക്ക്','Dashboard is always dark','داكن دائما'])+'</small>':''}</b>${[['auto','🌓',['ഓട്ടോ','Auto','تلقائي']],['light','☀️',['ലൈറ്റ്','Light','فاتح']],['dark','🌙',['ഡാർക്ക്','Dark','داكن']]].map(t=>`<button class="lb ${ct===t[0]?'on':''}" data-th="${t[0]}">${t[1]}</button>`).join('')}</div>`+
+   `<div class="lr"><b></b><button class="lb" id="stX">✕</button></div>`;
+  pn.style.display='block';
+  pn.querySelectorAll('[data-ui]').forEach(e=>e.onclick=()=>{LS.set('ui',e.dataset.ui);applyTheme();stylePanel()});
+  pn.querySelectorAll('[data-ac]').forEach(e=>e.onclick=()=>{LS.set('accent',e.dataset.ac);applyTheme();stylePanel()});
+  pn.querySelectorAll('[data-th]').forEach(e=>e.onclick=()=>{LS.set('theme',e.dataset.th);applyTheme();stylePanel()});
+  $('stX').onclick=()=>{pn.style.display='none'};
+}
+GUIDE[3].i.push(['🎨','സ്റ്റൈൽ / തീം','Style / theme','"സ്റ്റൈൽ" ചിപ്പ്: ക്ലാസിക്, ഗ്ലാസ്, ഡാഷ്ബോർഡ് (കാർ ഡിസ്പ്ലേ), മിനിമൽ എന്നിവയിൽ ഏതും തിരഞ്ഞെടുക്കാം; ആക്സൻ്റ് നിറവും (നീല/ടീൽ/വയലറ്റ്/ഓറഞ്ച്) പകൽ/രാത്രി മോഡും അവിടെ തന്നെ മാറ്റാം.','The "Style" chip lets you choose Classic, Glass, Dashboard (car display) or Minimal, plus the accent colour (blue / teal / violet / orange) and day/night mode.']);
 
 /* ====================== search box & suggestions ====================== */
 let sgT=null,sgSeq=0;
