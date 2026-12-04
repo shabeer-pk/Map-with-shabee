@@ -1448,8 +1448,8 @@ $('repAcc').onclick=()=>{if(addReport('accident'))say(SP().reported(T[spokenLang
 
 
 /* ====================== LIVE: traffic, satellite, shared reports, location share ====================== */
-const APP_VERSION='v2.4 · 04 Dec 2026 · build 17';
-$('verTag').textContent=APP_VERSION;
+const APP_VERSION='v2.5 · 04 Dec 2026 · build 18';
+$('verTag').textContent=APP_VERSION;$('verTag').style.pointerEvents='auto';$('verTag').onclick=()=>openGuide();
 async function forceUpdate(){try{const rs=await navigator.serviceWorker.getRegistrations();for(const x of rs)await x.unregister();const ks=await caches.keys();for(const k of ks)await caches.delete(k)}catch(e){}location.href=location.pathname+'?u='+Date.now()}
 const NTFY='https://ntfy.sh/';
 const rnd=n=>{let o='';const c='abcdefghijkmnpqrstuvwxyz23456789';for(let i=0;i<n;i++)o+=c[Math.floor(Math.random()*c.length)];return o};
@@ -1578,6 +1578,7 @@ applyTraffic();applyGibs();drawReports();
 const XI={ml:0,en:1,ar:2};
 const X=a=>a[XI[spokenLang()]||0];
 const XCH=[
+ {id:'help',ic:'📖',l:['ഫീച്ചറുകൾ / ഗൈഡ്','Features & Guide','الدليل']},
  {id:'home',ic:'🏠',l:['വീട്','Home','المنزل']},
  {id:'office',ic:'🏢',l:['ഓഫീസ്','Office','العمل']},
  {id:'pray',ic:'🕌',l:['നമസ്കാരം','Prayer','الصلاة']},
@@ -1612,6 +1613,7 @@ async function xChip(id,long){
   if(id==='off')return offlineStart();
   if(id==='dep')return departPanel();
   if(id==='fam')return grpPanel();
+  if(id==='help')return openGuide();
   if(id==='rpt')return showReport();
   if(id==='theme')return cycleTheme();
   const have=getPl(id);
@@ -1955,6 +1957,7 @@ function ctlParse(alts){
   if(hasRe(a,/(ഇന്ധനം|fuel|وقود).*\d|\d.*(km|കിലോമീറ്റർ|കി\.?മീ).*(ഇന്ധനം|fuel)/)&&num)return{a:'fuel',v:num};
   if(hasRe(a,/നാവിഗേഷൻ തുടങ്ങ|start (navigation|driving|the trip)|ابدأ الملاحة/)&&routes.length)return{a:'startNav'};
   if(hasRe(a,/ഇന്ധനം (കുറവ്|തീരാറായി)|പെട്രോൾ (കുറവ്|തീരാറായി|തീർന്നു)|low (on )?(fuel|gas|petrol)|running out of (fuel|gas|petrol)|الوقود قليل|بنزين قليل/))return{a:'lowFuel'};
+  if(hasRe(a,/ഫീച്ചർ|ഫീച്ചേഴ്സ്|ആപ്പ് ഗൈഡ്|എന്തൊക്കെ ചെയ്യാം|what can you do|app guide|features list|show features|الدليل|المميزات/))return{a:'help'};
   if(hasRe(a,/\bsos\b|സഹായം വേണം|അപകടം പറ്റി|help me|emergency|النجدة|طوارئ/))return{a:'sos'};
   if(hasRe(a,/സ്റ്റോപ്പ് ചേർക്ക|ഇടയ്ക്ക്.*(കയറണം|പോകണം)|add (a )?stop|stop (at|by)|\bvia\b|أضف محطة/)&&dest){const q=(alts[0]||'').replace(/സ്റ്റോപ്പ് ചേർക്കൂ?|ഇടയ്ക്ക്|കയറണം|പോകണം|add (a )?stop( at| in)?|stop (at|by)|\bvia\b|أضف محطة/gi,' ').trim();return{a:'addStop',q}}
   const tm=parseTime(a.join(' '));
@@ -1980,6 +1983,7 @@ async function ctlDo(c){
     case 'share':startShare();return ok(X(['ലൊക്കേഷൻ ഷെയർ ലിങ്ക് തയ്യാറാക്കി','Sharing link ready','تم إنشاء الرابط']));
     case 'family':return grpPanel();
     case 'sos':return sosPanel();
+    case 'help':return openGuide();
     case 'lowFuel':{if(nav)return handlePoi({t:'poi',cat:'fuel',mode:'along'});const my=++flow;return nearbyFlow('fuel',true,my)}
     case 'addStop':{if(!c.q){stopsPanel();return}const r=await resolvePlace([c.q]);if(r.list&&r.list.length){await addStopPlace(r.list[0]);return ok(X(['സ്റ്റോപ്പ് ചേർത്തു: '+r.list[0].name,'Stop added: '+r.list[0].name,'تمت الإضافة']))}return say(SP().notFound)}
     case 'fuel':LS.set('fuelKm',String(c.v));LS.set('fuelT',String(Date.now()));if(nav)nav.fuel=c.v-nav.s/1000;return ok(X(['ഇന്ധന റേഞ്ച് '+c.v+' കിലോമീറ്റർ ആയി സേവ് ചെയ്തു','Fuel range set to '+c.v+' km','تم حفظ المدى']));
@@ -2405,6 +2409,80 @@ function showReport(){
    :row(X(['ഈ ആഴ്ച യാത്രകളൊന്നുമില്ല','No trips this week','لا رحلات هذا الأسبوع']),X(['നാവിഗേഷൻ ഉപയോഗിച്ച് യാത്ര ചെയ്താൽ ഇവിടെ കാണും','Trips appear here after you navigate','']) ))+
   `<div class="lr"><b></b><button class="lb" id="rpX">✕</button></div>`;
   pn.style.display='block';$('rpX').onclick=()=>{pn.style.display='none'};
+}
+
+
+/* ====================== v2.5: in-app features guide (Malayalam + English) ====================== */
+const GUIDE=[
+{ic:'🚀',t:['തുടങ്ങാൻ','Getting started'],i:[
+ ['🎤','ശബ്ദത്തിൽ തിരയൽ','Voice search','താഴെ വലിയ 🎤 ബട്ടൺ അമർത്തി സ്ഥലം പറയൂ (മലയാളം, ഇംഗ്ലീഷ്, അറബി). ഉദാ: "ലുലു മാൾ", "Al Rawdah Mall". ഒന്നിലധികം സ്ഥലങ്ങൾ കിട്ടിയാൽ മുകളിൽ ബട്ടണുകളായി കാണിക്കും; ശരിയായത് തൊടുക.','Tap the big 🎤 button and say a place (Malayalam, English or Arabic), e.g. "Lulu Mall". If several matches are found they appear as buttons on top — tap the right one.'],
+ ['⌨️','ടൈപ്പ് ചെയ്ത് തിരയൽ','Type to search','മുകളിലെ തിരയൽ ബോക്സിൽ ടൈപ്പ് ചെയ്യൂ; നിർദേശങ്ങൾ താഴെ വരും. ✕ അമർത്തിയാൽ മായ്ക്കാം.','Type in the top search box; suggestions appear below. Tap ✕ to clear.'],
+ ['🛣️','റൂട്ടുകൾ','Routes','സ്ഥലം തിരഞ്ഞെടുത്താൽ "ഏറ്റവും വേഗം", "ദൂരം കുറവ്" തുടങ്ങിയ റൂട്ടുകൾ സമയവും ദൂരവും സഹിതം കാണും. ഒന്ന് തൊട്ട് തിരഞ്ഞെടുത്ത് ▶️ തുടങ്ങുക അമർത്തൂ. "ഡെമോ" യാത്രയില്ലാതെ റൂട്ട് ഓടിച്ചു കാണിക്കും.','After choosing a place you get routes (fastest, shortest …) with time and distance. Tap one, then ▶️ Start. "Demo" simulates the trip without driving.'],
+ ['📲','ആപ്പായി ഇൻസ്റ്റാൾ','Install as an app','Chrome-ൽ ⋮ മെനു → "Install app" / "Add to Home screen". പിന്നീട് സാധാരണ ആപ്പ് പോലെ തുറക്കാം; ശബ്ദ സംവിധാനം ഇതിലും പ്രവർത്തിക്കും.','In Chrome open ⋮ → "Install app" / "Add to Home screen". It then opens like a normal app and voice still works.'],
+ ['🔄','വേർഷൻ / അപ്ഡേറ്റ്','Version / update','താഴെ കാണുന്ന വേർഷൻ എഴുത്ത് തൊട്ടാൽ ഈ ഗൈഡ് വരും. പുതിയ വേർഷൻ വന്നില്ലെങ്കിൽ 🔴 പാനലിലെ "🔄 അപ്ഡേറ്റ്" അമർത്തൂ.','Tap the version text at the bottom to open this guide. If a new version does not show up, open the 🔴 panel and tap "🔄 Update".']]},
+{ic:'🧭',t:['നാവിഗേഷൻ','Navigation'],i:[
+ ['🔊','ശബ്ദ നിർദേശങ്ങൾ','Voice directions','ഓരോ വളവിനും മുൻകൂട്ടി ശബ്ദത്തിൽ പറയും; മുകളിൽ അടുത്ത നിർദേശവും ദൂരവും കാണും. വേഗതയും വേഗപരിധിയും താഴെ കാണും. 🔊 ബട്ടൺ കൊണ്ട് മ്യൂട്ട് ചെയ്യാം.','Spoken turn-by-turn instructions ahead of each turn; the next step and distance show on top; your speed and the speed limit show below. Use 🔊 to mute.'],
+ ['🛣️','ഇൻറർചേഞ്ച് / ലെയ്ൻ ഗൈഡ്','Interchange / lane guide','എക്സിറ്റ് നമ്പർ, ദിശ ("Makkah ദിശയിൽ"), ഏത് ലെയ്‌നിൽ നിൽക്കണം എന്ന് പറയും. ഈ വിവരം മാപ്പ് ഡാറ്റയിൽ ഉള്ളപ്പോൾ മാത്രം.','Announces exit number, direction ("towards Makkah") and which lane to stay in — only where the map data has it.'],
+ ['🔁','ഓട്ടോ റീറൂട്ട്','Auto reroute','വഴി തെറ്റിയാൽ സ്വയം പുതിയ റൂട്ട് കണ്ടെത്തും.','If you leave the route, a new route is found automatically.'],
+ ['➕','ഒന്നിലധികം സ്റ്റോപ്പുകൾ','Multiple stops','റൂട്ട് ഷീറ്റിലെ "➕ സ്റ്റോപ്പ്" അമർത്തി 8 വരെ ഇടത്താവളങ്ങൾ ചേർക്കാം; ↑ ക്രമം മാറ്റും, ✕ ഒഴിവാക്കും. ശബ്ദത്തിൽ: "സ്റ്റോപ്പ് ചേർക്കൂ …".','In the route sheet tap "➕ Stop" to add up to 8 stops; ↑ reorders, ✕ removes. By voice: "add stop …".'],
+ ['💰','ടോൾ / ഹൈവേ ഒഴിവാക്കൽ','Avoid tolls / highways','റൂട്ട് ഷീറ്റിലെ 🚫 ബട്ടൺ അമർത്തി ഒഴിവാക്കൽ മാറ്റാം. (സൗജന്യ റൂട്ട് സെർവർ ചിലപ്പോൾ ഇത് അനുസരിക്കില്ല.)','Cycle the avoid option with the 🚫 button in the route sheet. (The free routing server may ignore it sometimes.)'],
+ ['🌄','മനോഹര വഴി','Scenic route','"മനോഹരമായ വഴി" എന്ന് പറഞ്ഞാൽ / 🌅 ബട്ടൺ അമർത്തിയാൽ കൂടുതൽ കാഴ്ചയുള്ള വഴി നിർദേശിക്കും.','Say "scenic route" or tap 🌅 to get a more scenic alternative.'],
+ ['⏰','എപ്പോൾ ഇറങ്ങണം','When to leave','"ഇറങ്ങേണ്ട സമയം" ചിപ്പ് അല്ലെങ്കിൽ "8:30-ന് എത്തണം" എന്ന് പറയൂ; ട്രാഫിക് കണക്കാക്കി എപ്പോൾ ഇറങ്ങണമെന്ന് പറയും.','Use the "When to leave" chip or say "I need to be there at 8:30" — it tells you when to set off.'],
+ ['🕌','നമസ്കാര സമയം അനുസരിച്ച് യാത്ര','Prayer-aware trips','നാവിഗേഷൻ ബാറിലെ 🕌 ഓൺ ചെയ്താൽ വഴിയിൽ നമസ്കാര സമയം വരുമ്പോൾ അടുത്ത പള്ളി നിർദേശിക്കും. 🕌 "നമസ്കാരം" ചിപ്പ് അടുത്ത നമസ്കാര സമയവും അടുത്ത പള്ളിയും കാണിക്കും.','Turn on 🕌 in the navigation bar to be offered a mosque when prayer time falls on your trip. The 🕌 chip shows the next prayer time and nearby mosques.'],
+ ['⛽','പെട്രോൾ പമ്പ് അറിയിപ്പ്','Fuel alerts','റൂട്ട് ഷീറ്റിലെ ⛽ അമർത്തി ടാങ്കിൽ എത്ര km ഓടാനുണ്ടെന്ന് നൽകൂ. ഇന്ധനം തീരാറാകുമ്പോൾ വഴിയിലെ പമ്പ് പറയും. "ഇന്ധനം കുറവാണ്" എന്ന് പറഞ്ഞാൽ അടുത്ത പമ്പ് കാണിക്കും.','Tap ⛽ in the route sheet and enter how many km of fuel you have. You get a warning with pumps on the way. Say "low fuel" to see the nearest pump.'],
+ ['⭐','ഡ്രൈവിംഗ് സ്കോർ','Driving score','യാത്ര കഴിയുമ്പോൾ ശക്തമായ ബ്രേക്ക്, പെട്ടെന്നുള്ള ആക്സിലറേഷൻ, അമിതവേഗം എന്നിവ നോക്കി 100-ൽ സ്കോർ പറയും (ഡെമോയിൽ ഇല്ല).','After a trip it scores you out of 100 from hard braking, harsh acceleration and speeding (not in Demo).']]},
+{ic:'📷',t:['ക്യാമറ & റോഡ് റിപ്പോർട്ടുകൾ','Cameras & road reports'],i:[
+ ['📷','സാഹിർ / സ്പീഡ് ക്യാമറ','Saher / speed cameras','വഴിയിലെ ക്യാമറയും ചെക്ക്‌പോയിൻ്റും 1 km, 350 m മുൻപ് അറിയിക്കും. നാവിഗേഷൻ ബാറിൽ 📷 കൊണ്ട് ഓൺ/ഓഫ് ചെയ്യാം. (OSM ഡാറ്റയിൽ ഇല്ലാത്തവ കിട്ടില്ല.)','Warns about cameras and checkpoints 1 km and 350 m ahead. Toggle with 📷 in the navigation bar. (Ones missing from OSM data cannot be detected.)'],
+ ['👮','റിപ്പോർട്ട് ചെയ്യൽ','Reporting','നാവിഗേഷൻ ബാറിൽ 👮 പോലീസ്, ⚠️ തടസ്സം, 🚧 റോഡ് പണി, 💥 അപകടം. ശബ്ദത്തിൽ "പോലീസ്", "റോഡ് പണി", "അപകടം" എന്നും പറയാം. അടുത്തുള്ള മറ്റ് ആപ്പ് ഉപയോക്താക്കൾക്കും അത് മാപ്പിൽ കാണും.','In the navigation bar: 👮 police, ⚠️ hazard, 🚧 road works, 💥 accident. You can also say "police", "road works", "accident". Other app users nearby see it on their map.'],
+ ['📌','ഇരുന്ന സ്ഥലത്തല്ലാതെ റിപ്പോർട്ട്','Report from anywhere','മാപ്പിൽ ലോങ് പ്രസ് ചെയ്ത് 🚧 💥 ⚠️ അമർത്തിയാൽ അവിടത്തെ റിപ്പോർട്ട് ചെയ്യാം (ഉദാ: വീടിനടുത്തെ റോഡ് പണി). പണി 3 ദിവസം, അപകടം 2 മണിക്കൂർ, പോലീസ് 6 മണിക്കൂർ മാപ്പിൽ നിൽക്കും.','Long-press the map and tap 🚧 💥 ⚠️ to report at that spot (e.g. road works near home). Road works stay 3 days, accidents 2 h, police 6 h.']]},
+{ic:'🗺️',t:['മാപ്പ്','Map'],i:[
+ ['🛰️','മാപ്പ് ലെയറുകൾ','Map layers','🛰️ ബട്ടൺ അമർത്തുമ്പോൾ മാറും: സാധാരണ മാപ്പ് → Esri സാറ്റലൈറ്റ് → Sentinel-2 (2024) → TomTom മാപ്പ് (TomTom key വേണം, സൗജന്യം). ഉപഗ്രഹ ചിത്രങ്ങൾക്ക് പഴക്കം ഉണ്ടാകാം.','The 🛰️ button cycles: standard map → Esri satellite → Sentinel-2 (2024) → TomTom map (needs a free TomTom key). Satellite images can be a bit old.'],
+ ['🔴','ലൈവ് പാനൽ','Live panel','🔴 അമർത്തിയാൽ: ലൈവ് ട്രാഫിക്, അപകടങ്ങൾ, NASA ഉപഗ്രഹ ലെയർ, പങ്കുവെച്ച റിപ്പോർട്ടുകൾ, ലൊക്കേഷൻ ഷെയർ, വേർഷൻ/അപ്ഡേറ്റ്. ട്രാഫിക് ഓൺ ചെയ്യുമ്പോൾ TomTom API key ചോദിക്കും (developer.tomtom.com → my.tomtom.com/keys).','The 🔴 button opens: live traffic, incidents, NASA satellite layer, shared reports, location sharing, version/update. Turning on traffic asks for a TomTom API key (developer.tomtom.com → my.tomtom.com/keys).'],
+ ['◎','എൻ്റെ സ്ഥലം / റീസെൻറ്റർ','My location / Recenter','◎ അമർത്തിയാൽ നിങ്ങളുടെ സ്ഥലത്തേക്ക് വരും. മാപ്പ് വലിച്ച് മാറ്റിയാൽ വലിയ "റീസെൻറ്റർ" ബട്ടൺ വരും.','◎ jumps to your location. After you drag the map a big "Recenter" button appears.'],
+ ['🚗','SHABEE കാർ','SHABEE car','നിങ്ങളുടെ സ്ഥാനം 3D ശൈലിയിലുള്ള നീല കാർ ആയി (റൂഫിൽ SHABEE) കാണും; പോകുന്ന ദിശയിലേക്ക് തിരിയും.','Your position is a 3D-style blue car with SHABEE on the roof; it turns to face your direction of travel.'],
+ ['📌','ലോങ് പ്രസ് ചെയ്ത് സ്ഥലം തിരഞ്ഞെടുക്കൽ','Long-press to pick a place','മാപ്പിൽ ഏത് സ്ഥലത്തും അമർത്തിപ്പിടിക്കൂ: സ്ഥലപ്പേര്, ദൂരം, സമയം; ▶️ പോകാം, 🅿️ വണ്ടി ഇവിടെ, ⭐ സേവ്, 🏠 🏢 സെറ്റ്, ➕ സ്റ്റോപ്പ്, റിപ്പോർട്ട്.','Press and hold anywhere on the map: name, distance and time, then ▶️ Go, 🅿️ My car here, ⭐ Save, 🏠 🏢 set, ➕ Stop, or report.'],
+ ['🌓','ഡാർക്ക് / ലൈറ്റ് തീം','Dark / light theme','🌓 "തീം" ചിപ്പ്: ഓട്ടോ (വൈകിട്ട് 6 മുതൽ രാവിലെ 5:30 വരെ ഡാർക്ക്) → ഡാർക്ക് → ലൈറ്റ്.','The 🌓 "Theme" chip cycles Auto (dark 6 pm–5:30 am) → Dark → Light.']]},
+{ic:'📍',t:['സ്ഥലങ്ങൾ','Places'],i:[
+ ['🔎','അടുത്തുള്ളവ','Nearby','ഹോം സ്ക്രീനിലെ ചിപ്പുകൾ: പെട്രോൾ, ഭക്ഷണം, ആശുപത്രി, ഫാർമസി, മാൾ, മസ്ജിദ്, എടിഎം, ഹോട്ടൽ, പാർക്കിംഗ്. ശബ്ദത്തിൽ പാർക്ക്, ടോയ്‌ലറ്റ്, വർക്ക്ഷോപ്പ്, കഫേ, സൂപ്പർമാർക്കറ്റ്, എയർപോർട്ട് എന്നിവയും ചോദിക്കാം. വഴിയിലുള്ളവ ("വഴിയിൽ പെട്രോൾ പമ്പ്") നാവിഗേഷനിൽ ചോദിക്കാം.','Home chips: fuel, food, hospital, pharmacy, mall, mosque, ATM, hotel, parking. By voice you can also ask for parks, toilets, workshops, cafes, supermarkets, airports. During navigation ask for places along the route.'],
+ ['🅿️','ലക്ഷ്യസ്ഥാനത്തെ പാർക്കിംഗ്','Parking at destination','റൂട്ട് ഷീറ്റിലെ "🅿️ പാർക്കിംഗ്" അമർത്തിയാൽ ലക്ഷ്യസ്ഥാനത്തിനടുത്തുള്ള പാർക്കിംഗ് സ്ഥലങ്ങൾ കാണാം.','Tap "🅿️ Parking" in the route sheet to see parking near your destination.'],
+ ['🏨','സ്ഥല വിവരങ്ങൾ','Place info','റൂട്ട് ഷീറ്റിലെ ℹ️ ബട്ടൺ: ഹോട്ടൽ, പാർക്ക് തുടങ്ങിയവയുടെ വിവരം, ഫോൺ, സമയം, Booking ലിങ്കുകൾ. (മുറി വാടകയും ലഭ്യതയും ലിങ്കിൽ നോക്കണം.)','The ℹ️ button in the route sheet: details, phone, hours and booking links for hotels, parks etc. (Room prices and availability must be checked on the link.)'],
+ ['🌦️','കാലാവസ്ഥ','Weather','ലക്ഷ്യസ്ഥാനത്തെ കാലാവസ്ഥയും വഴിയിലെ കാലാവസ്ഥയും (🌦️ ബട്ടൺ / റൂട്ട് ഷീറ്റിലെ വരി). ഒരു സ്ഥലത്തെ കാലാവസ്ഥ വിശദമായി കാണാൻ വരി തൊടൂ.','Weather at the destination and along the route (🌦️ button / the line in the route sheet). Tap the line for details.'],
+ ['🏠','ഹോം / ഓഫീസ്','Home / Office','🏠 🏢 ചിപ്പ് ആദ്യം അമർത്തിയാൽ നിങ്ങളുടെ ഇപ്പോഴത്തെ സ്ഥലം സേവ് ആകും; പിന്നീട് അമർത്തിയാൽ അങ്ങോട്ട് വഴി. മാറ്റാൻ ചിപ്പ് അമർത്തിപ്പിടിക്കൂ. "വീട്ടിലേക്ക്" എന്ന് പറഞ്ഞും പോകാം.','Tap 🏠 / 🏢 the first time to save your current spot; later taps navigate there. Long-press the chip to re-save. You can also say "go home".'],
+ ['⭐','ഇഷ്ടപ്പെട്ട സ്ഥലങ്ങൾ','Favourites','റൂട്ട് ഷീറ്റിൽ ⭐ അല്ലെങ്കിൽ മാപ്പിൽ ലോങ് പ്രസ് → ⭐ സേവ് (പേര് നൽകാം). "ഇഷ്ടങ്ങൾ" ചിപ്പിൽ ലിസ്റ്റ്; പേര് പറഞ്ഞാലും അങ്ങോട്ട് പോകും.','Save with ⭐ in the route sheet or long-press → ⭐ Save (give a name). The "Favourites" chip lists them; saying the name also navigates there.'],
+ ['🅿️','എൻ്റെ വണ്ടി എവിടെ','Where is my car','മാപ്പിൽ ലോങ് പ്രസ് → "🅿️ വണ്ടി ഇവിടെ", അല്ലെങ്കിൽ "എൻ്റെ വണ്ടി" ചിപ്പ് അമർത്തിപ്പിടിക്കൂ. യാത്ര കഴിയുമ്പോൾ "വണ്ടി ഇവിടെ പാർക്ക് ചെയ്തോ?" എന്ന് ചോദിക്കും. ചിപ്പ് അമർത്തിയാൽ എപ്പോൾ പാർക്ക് ചെയ്തു, ദൂരം, കുറിപ്പ് (ലെവൽ/തൂൺ), വഴി, ഷെയർ.','Long-press the map → "🅿️ My car here", or long-press the "My car" chip. After a trip it asks "Parked here?". Tap the chip to see when you parked, distance, note (level/pillar), directions and share.']]},
+{ic:'🛡️',t:['സുരക്ഷയും കുടുംബവും','Safety & family'],i:[
+ ['🆘','SOS','SOS','ചുവന്ന SOS ബട്ടൺ: ലൊക്കേഷനും ലൈവ് ലിങ്കും WhatsApp / SMS വഴി അയക്കാം (ബട്ടൺ നിങ്ങൾ അമർത്തണം; ഫോൺ സ്വയം അയക്കില്ല). അടിയന്തര നമ്പർ സെറ്റ് ചെയ്യാം. 999 / 997 / 998 / 993 ഉൾപ്പെടെ. ശബ്ദത്തിൽ: "ഷെബി SOS".','The red SOS button sends your location and live link by WhatsApp / SMS (you must tap send; the phone never sends by itself). Set an emergency contact. Includes 999 / 997 / 998 / 993. Voice: "Shabee SOS".'],
+ ['📡','ലൈവ് ലൊക്കേഷൻ ഷെയർ','Live location share','🔴 പാനലിൽ START അമർത്തി ലിങ്ക് അയച്ചാൽ അവർക്ക് മാപ്പിൽ തത്സമയം കാണാം.','Press START in the 🔴 panel and send the link; they can follow you live on a map.'],
+ ['👨‍👩‍👧','ഫാമിലി ഗ്രൂപ്പ്','Family group','"ഫാമിലി" ചിപ്പ്: പേരും കോഡും വെച്ച് ഗ്രൂപ്പ് ഉണ്ടാക്കി എല്ലാവരുടെയും ലൊക്കേഷൻ മാപ്പിൽ കാണാം. ആരെങ്കിലും വീട്ടിലെത്തിയാൽ അറിയിപ്പ് വരും (അതിന് അവർ "വീട്" സേവ് ചെയ്തിരിക്കണം).','The "Family" chip: create or join a group with a code to see everyone on the map. You are notified when someone arrives home (they need to have saved Home).']]},
+{ic:'🧳',t:['യാത്രാ ഓർമ്മയും ഓഫ്‌ലൈനും','Trip memory & offline'],i:[
+ ['🚗','യാത്രകൾ','Trips','"യാത്രകൾ" ചിപ്പ്: ഓരോ യാത്രയുടെ ദൂരം, സമയം, സ്കോർ. 🖼️ അമർത്തിയാൽ യാത്രയുടെ ചിത്രം ഷെയർ ചെയ്യാം.','The "Trips" chip lists each trip with distance, time and score. 🖼️ makes a shareable trip image.'],
+ ['📊','ഡ്രൈവിംഗ് റിപ്പോർട്ട്','Driving report','ഈ ആഴ്ചത്തെ യാത്രകൾ, km, ശരാശരി സ്കോർ, ബ്രേക്ക്/അമിതവേഗം, തിരക്കുള്ള സമയം, ദിവസം തിരിച്ച ചാർട്ട്.','This week: trips, km, average score, hard brakes / speeding, busiest hour and a per-day chart.'],
+ ['📴','ഓഫ്‌ലൈൻ റൂട്ട്','Offline route','റൂട്ട് ഷീറ്റിലെ 📥 ഓഫ്‌ലൈൻ അമർത്തിയാൽ റൂട്ടും മാപ്പ് ടൈലുകളും ഫോണിൽ സേവ് ആകും (ഏകദേശം 320 ടൈലുകൾ വരെ). "ഓഫ്‌ലൈൻ റൂട്ട്" ചിപ്പിൽ നിന്ന് ഉപയോഗിക്കാം. നെറ്റില്ലാതെ പുതിയ റൂട്ട് കണ്ടെത്തില്ല.','Tap 📥 Offline in the route sheet to save the route and map tiles on the phone (about 320 tiles). Use it from the "Offline route" chip. It cannot find a new route without internet.']]},
+{ic:'🎙️',t:['ശബ്ദ നിയന്ത്രണം','Voice control'],i:[
+ ['🎙️','ഏജൻറ് (എപ്പോഴും കേൾക്കൽ)','Always-listening agent','നാവിഗേഷൻ ബാറിൽ 🎙️ ഓൺ ചെയ്താൽ "ഷെബി …" / "Hey Map …" എന്ന് തുടങ്ങി പറയാം. ഫോൺ ലോക്ക് ആകാതെ ആപ്പ് തുറന്നിരിക്കണം.','Turn on 🎙️ in the navigation bar and start with "Shabee …" / "Hey Map …". The app must stay open on screen.'],
+ ['🗣️','ഉദാഹരണ കമാൻഡുകൾ','Example commands','"ഷെബി ശബ്ദം കൂട്ടൂ / കുറയ്ക്കൂ", "മിണ്ടാതിരിക്കൂ", "ക്യാമറ ഓഫ്", "ടോൾ ഒഴിവാക്കൂ", "സാറ്റലൈറ്റ് കാണിക്കൂ", "ട്രാഫിക് ഓൺ", "സൂം ഇൻ", "ഞാൻ എവിടെ", "ഈ സ്ഥലം സേവ് ചെയ്യൂ", "ലൊക്കേഷൻ ഷെയർ", "ഫാമിലി", "സ്റ്റോപ്പ് ചേർക്കൂ …", "ഇന്ധനം കുറവാണ്", "SOS", "8:30-ന് എത്തണം", "ഫീച്ചറുകൾ".','"Shabee volume up / down", "be quiet", "cameras off", "avoid tolls", "show satellite", "traffic on", "zoom in", "where am I", "save this place", "share location", "family", "add stop …", "low fuel", "SOS", "I need to be there at 8:30", "show features".']]},
+{ic:'ℹ️',t:['അറിഞ്ഞിരിക്കേണ്ട പരിമിതികൾ','Good to know (limits)'],i:[
+ ['💸','പൂർണ്ണമായും സൗജന്യം','Completely free','പെയ്ഡ് സേവനങ്ങളൊന്നുമില്ല. സൗജന്യ സേവനങ്ങളുടെ വേഗത/പരിധികൾ ബാധകമാണ്; TomTom key ഓപ്ഷണൽ ആണ്.','No paid services. Free-service speed/limits apply; the TomTom key is optional.'],
+ ['📱','ആപ്പ് തുറന്നിരിക്കണം','App must stay open','റിമൈൻഡറുകൾ, ലൊക്കേഷൻ ഷെയർ, ഫാമിലി, ക്യാമറ അറിയിപ്പ് എന്നിവ ആപ്പ് സ്ക്രീനിൽ തുറന്നിരിക്കുമ്പോൾ മാത്രം പ്രവർത്തിക്കും.','Reminders, location sharing, family and camera alerts work only while the app is open on screen.'],
+ ['🗺️','മാപ്പ് ഡാറ്റ','Map data','OpenStreetMap ഡാറ്റ ആണ്: പുതിയ റോഡ്/കെട്ടിടം/ക്യാമറ ചിലപ്പോൾ ഉണ്ടാകില്ല. OpenStreetMap.org-ൽ സൗജന്യമായി ചേർക്കാം.','Data comes from OpenStreetMap: new roads, buildings or cameras may be missing. You can add them for free at OpenStreetMap.org.'],
+ ['👮','പോലീസ് ലൈവ് ഡാറ്റ ഇല്ല','No live police data','പോലീസ്/അപകടം അറിയിപ്പുകൾ ആപ്പ് ഉപയോഗിക്കുന്നവർ റിപ്പോർട്ട് ചെയ്യുന്നതാണ്; ഔദ്യോഗിക ഡാറ്റ അല്ല.','Police/accident alerts come from app users reporting them; they are not official data.'],
+ ['💾','ഡാറ്റ ഈ ഫോണിൽ','Data stays on this phone','സേവ് ചെയ്ത സ്ഥലങ്ങൾ, വണ്ടി, യാത്രകൾ എന്നിവ ഈ ബ്രൗസറിൽ മാത്രം. ബ്രൗസർ ഡാറ്റ ക്ലിയർ ചെയ്താൽ പോകും.','Saved places, car and trips are stored only in this browser. Clearing browser data erases them.']]}
+];
+function openGuide(){
+  let g=document.getElementById('guide');
+  if(!g){g=document.createElement('div');g.id='guide';document.body.appendChild(g);
+    const st=document.createElement('style');st.textContent='#guide{position:fixed;inset:0;z-index:3000;background:var(--bg);color:var(--fg);overflow:auto;padding:0 0 40px;font-size:15px;line-height:1.5}#guide .gh{position:sticky;top:0;background:var(--bg);padding:12px 14px 8px;border-bottom:1px solid var(--line);z-index:2}#guide h2{margin:0 0 8px;font-size:19px}#guide .gr{display:flex;gap:8px;align-items:center}#guide input{flex:1;padding:9px 12px;border-radius:20px;border:1px solid var(--line);background:transparent;color:inherit;font-size:15px}#guide button.gb{padding:8px 14px;border-radius:18px;background:rgba(128,128,128,.2);font-size:14px;white-space:nowrap}#guide button.gb.on{background:var(--pri);color:#fff}#guide details{border-bottom:1px solid var(--line);padding:4px 14px}#guide summary{padding:12px 0;font-weight:600;font-size:16px;cursor:pointer}#guide .gi{padding:8px 0 10px}#guide .gi b{display:block;margin-bottom:2px}#guide .gi span{color:var(--mut);font-size:14px}';document.head.appendChild(st)}
+  let L=LS.get('guideLang')||(lang==='en'?'en':'ml'),q='';
+  const draw=()=>{
+    const k=L==='en'?1:0,ql=q.trim().toLowerCase();
+    const secs=GUIDE.map(sc=>({sc,it:sc.i.filter(x=>!ql||(x[1]+' '+x[2]+' '+x[3]+' '+x[4]).toLowerCase().includes(ql))})).filter(x=>x.it.length);
+    g.innerHTML=`<div class="gh"><h2>📖 ${L==='en'?'Features & Guide':'ഫീച്ചറുകളും ഗൈഡും'} <small style="font-weight:400;color:var(--mut);font-size:12px">${APP_VERSION}</small></h2><div class="gr"><button class="gb ${L==='ml'?'on':''}" id="gML">മലയാളം</button><button class="gb ${L==='en'?'on':''}" id="gEN">English</button><input id="gQ" placeholder="${L==='en'?'Search features…':'തിരയൂ…'}" value="${esc(q)}"><button class="gb" id="gX">✕</button></div></div>`+
+     (secs.length?secs.map(x=>`<details ${ql||x.sc===GUIDE[0]?'open':''}><summary>${x.sc.ic} ${x.sc.t[k]}</summary>${x.it.map(i=>`<div class="gi"><b>${i[0]} ${i[1+k]}</b><span>${i[3+k]}</span></div>`).join('')}</details>`).join(''):`<div class="gi" style="padding:20px 14px"><span>${L==='en'?'Nothing found.':'ഒന്നും കണ്ടെത്തിയില്ല.'}</span></div>`);
+    $('gML').onclick=()=>{L='ml';LS.set('guideLang','ml');draw()};$('gEN').onclick=()=>{L='en';LS.set('guideLang','en');draw()};
+    $('gX').onclick=()=>{g.style.display='none'};
+    const inp=$('gQ');inp.oninput=()=>{q=inp.value;const pos=inp.selectionStart;draw();const n=$('gQ');n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}};
+  };
+  g.style.display='block';draw();g.scrollTop=0;
 }
 
 /* ====================== search box & suggestions ====================== */
