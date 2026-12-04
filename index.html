@@ -48,6 +48,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 #livePanel button.lb{padding:7px 14px;border-radius:16px;background:rgba(128,128,128,.2);font-size:14px}
 #livePanel button.lb.on{background:#188038;color:#fff}
 #liveBar{display:none;position:absolute;z-index:1250;top:calc(70px + env(safe-area-inset-top));left:12px;right:12px;max-width:560px;margin:0 auto;background:#d93025;color:#fff;border-radius:14px;padding:9px 12px;font-size:14px;box-shadow:var(--shadow)}
+#map .darkTiles{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.9)}
 #sheet{display:none;position:absolute;z-index:1100;left:0;right:0;bottom:0;max-width:640px;margin:0 auto;background:var(--card);border-radius:22px 22px 0 0;box-shadow:0 -2px 14px rgba(0,0,0,.3);padding:6px 14px calc(14px + env(safe-area-inset-bottom));max-height:58vh;overflow:auto}
 .grab{width:38px;height:4px;border-radius:2px;background:var(--line);margin:4px auto 10px}
 .dh{display:flex;gap:10px;align-items:flex-start;margin-bottom:8px}
@@ -578,7 +579,7 @@ const fmtT=s=>{const m=Math.max(1,Math.round(s/60));if(m<60)return `${m} ${U().m
 const map=L.map('map',{zoomControl:false,attributionControl:true}).setView([21.5433,39.1728],11);
 const dark=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches;
 const TILES={
-  map:L.tileLayer(dark?'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png':'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:20,attribution:'© OpenStreetMap © CARTO'}),
+  map:L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,className:dark?'darkTiles':'',attribution:'© OpenStreetMap contributors'}),
   sat:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles © Esri'}),
   s2:L.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg',{maxNativeZoom:14,maxZoom:19,attribution:'EOxCloudless - cloudless.eox.at (Contains modified Copernicus Sentinel data 2024)'})
 };
