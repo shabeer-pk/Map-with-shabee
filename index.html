@@ -1479,12 +1479,12 @@ $('repAcc').onclick=()=>{if(addReport('accident'))say(SP().reported(T[spokenLang
 
 
 /* ====================== LIVE: traffic, satellite, shared reports, location share ====================== */
-const APP_VERSION='v3.0 · 04 Dec 2026 · build 23';
+const APP_VERSION='v3.1 · 04 Dec 2026 · build 24';
 $('verTag').textContent=APP_VERSION;$('verTag').style.pointerEvents='auto';$('verTag').onclick=()=>openGuide();
 async function forceUpdate(){try{const rs=await navigator.serviceWorker.getRegistrations();for(const x of rs)await x.unregister();const ks=await caches.keys();for(const k of ks)await caches.delete(k)}catch(e){}location.href=location.pathname+'?u='+Date.now()}
 const NTFY='https://ntfy.sh/';
 const rnd=n=>{let o='';const c='abcdefghijkmnpqrstuvwxyz23456789';for(let i=0;i<n;i++)o+=c[Math.floor(Math.random()*c.length)];return o};
-const LIVE={traffic:LS.get('traffic')==='1',gibs:LS.get('gibs')==='1',comm:LS.get('comm')!=='0',tLayer:null,gLayer:null,es:new Map(),shareId:LS.get('shareId')||null,shareOn:false,shareT:null,viewES:null};
+const LIVE={traffic:LS.get('traffic')==='1',gibs:LS.get('gibs')==='1',comm:LS.get('comm')!=='0',tLayer:null,gLayer:null,cloud:LS.get('cloud')==='1',cloudMode:LS.get('cloudMode')||'rgb',cLayer:null,cTimer:null,es:new Map(),shareId:LS.get('shareId')||null,shareOn:false,shareT:null,viewES:null};
 const repLayer=L.layerGroup().addTo(map);
 function ymd(dOff){const d=new Date(Date.now()-dOff*864e5);return d.toISOString().slice(0,10)}
 function applyTraffic(){
@@ -1496,6 +1496,20 @@ function applyTraffic(){
 function applyGibs(){
   if(LIVE.gLayer){map.removeLayer(LIVE.gLayer);LIVE.gLayer=null}
   if(LIVE.gibs){LIVE.gLayer=L.tileLayer('https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_SNPP_CorrectedReflectance_TrueColor/default/'+ymd(1)+'/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg',{maxNativeZoom:9,maxZoom:19,opacity:.95,zIndex:3,attribution:'Imagery NASA GIBS / VIIRS'}).addTo(map)}
+}
+/* live cloud imagery: EUMETSAT Meteosat IODC (free, no key), refreshed every 10 min */
+const CLOUDS={rgb:['msg_iodc:rgb_naturalenhncd','🌤️ സ്വാഭാവിക നിറം (പകൽ)'],ir:['msg_iodc:ir108','🌙 ഇൻഫ്രാറെഡ് (രാത്രിയും)'],dust:['mumi:wideareacoverage_rgb_dust','🏜️ പൊടിക്കാറ്റ്']};
+function applyCloud(){
+  if(LIVE.cLayer){map.removeLayer(LIVE.cLayer);LIVE.cLayer=null}
+  clearInterval(LIVE.cTimer);LIVE.cTimer=null;
+  if(!LIVE.cloud)return;
+  const lay=(CLOUDS[LIVE.cloudMode]||CLOUDS.rgb)[0];
+  try{
+    LIVE.cLayer=L.tileLayer.wms('https://view.eumetsat.int/geoserver/wms',{layers:lay,format:'image/png',transparent:true,version:'1.3.0',opacity:.6,zIndex:4,maxZoom:19,attribution:'Clouds © EUMETSAT'}).addTo(map);
+    LIVE.cLayer.on('tileerror',()=>{LIVE.cErr=(LIVE.cErr||0)+1;if(LIVE.cErr===6)say('മേഘചിത്രം ഇപ്പോൾ കിട്ടുന്നില്ല')});
+    LIVE.cErr=0;
+    LIVE.cTimer=setInterval(()=>{if(LIVE.cLayer)LIVE.cLayer.setParams({_t:Date.now()})},600000);
+  }catch(e){}
 }
 /* shared reports through ntfy.sh (free, no account); one public topic per 1x1 degree cell */
 const cellOf=(la,lo)=>Math.floor(la)+'_'+Math.floor(lo);
@@ -1579,6 +1593,7 @@ function renderLive(){
   p.innerHTML=`<h3>🔴 ലൈവ് മാപ്പ്</h3>
   <div class="lr"><b>🚦 ലൈവ് ട്രാഫിക് + റോഡ് പണി/അപകടം<small>${k?'TomTom key സേവ് ചെയ്തിട്ടുണ്ട്':'സൗജന്യ TomTom key വേണം (ഒരു തവണ)'}</small></b><button class="lb ${LIVE.traffic&&k?'on':''}" id="lvTr">${LIVE.traffic&&k?'ON':'OFF'}</button></div>
   <div class="lr"><b>🛰️ ലൈവ് സാറ്റലൈറ്റ്<small>NASA ഇന്നലത്തെ ചിത്രം (ദിവസവും പുതുക്കും, zoom കുറഞ്ഞ നിലയിൽ)</small></b><button class="lb ${LIVE.gibs?'on':''}" id="lvSat">${LIVE.gibs?'ON':'OFF'}</button></div>
+  <div class="lr"><b>☁️ ലൈവ് മേഘചിത്രം<small>EUMETSAT ഉപഗ്രഹം, ~10-15 മിനിറ്റിൽ പുതുക്കും · ${CLOUDS[LIVE.cloudMode][1]} (ടാപ്പ് ചെയ്ത് മാറ്റാം)</small></b><button class="lb" id="lvCm2" style="margin-right:4px">🔀</button><button class="lb ${LIVE.cloud?'on':''}" id="lvCl">${LIVE.cloud?'ON':'OFF'}</button></div>
   <div class="lr"><b>👥 എല്ലാവരുടെയും റിപ്പോർട്ടുകൾ<small>പോലീസ്/ക്യാമറ/അപകടം മറ്റുള്ളവർ അയച്ചത് കിട്ടും, നിങ്ങളുടേതും പോകും</small></b><button class="lb ${LIVE.comm?'on':''}" id="lvCm">${LIVE.comm?'ON':'OFF'}</button></div>
   <div class="lr"><b>📍 എൻ്റെ ലൈവ് ലൊക്കേഷൻ ഷെയർ<small>${LIVE.shareOn?shareLink():'ലിങ്ക് അയച്ചാൽ അവർക്ക് മാപ്പിൽ തത്സമയം കാണാം'}</small></b><button class="lb ${LIVE.shareOn?'on':''}" id="lvSh">${LIVE.shareOn?'STOP':'START'}</button></div>
   ${LIVE.shareOn?'<div class="lr"><b>ലിങ്ക് വീണ്ടും അയക്കാം</b><button class="lb" id="lvCp">📋 പകർത്തുക</button></div>':''}
@@ -1591,6 +1606,8 @@ function renderLive(){
     if(!LIVE.traffic&&!key){key=prompt('TomTom API key പേസ്റ്റ് ചെയ്യൂ (developer.tomtom.com → സൗജന്യ അക്കൗണ്ട് → Keys)');if(!key){return}LS.set('ttkey',key.trim())}
     LIVE.traffic=!LIVE.traffic;LS.set('traffic',LIVE.traffic?'1':'0');applyTraffic();renderLive()};
   $('lvSat').onclick=()=>{LIVE.gibs=!LIVE.gibs;LS.set('gibs',LIVE.gibs?'1':'0');applyGibs();renderLive()};
+  $('lvCl').onclick=()=>{LIVE.cloud=!LIVE.cloud;LS.set('cloud',LIVE.cloud?'1':'0');applyCloud();renderLive()};
+  $('lvCm2').onclick=()=>{const k=Object.keys(CLOUDS);LIVE.cloudMode=k[(k.indexOf(LIVE.cloudMode)+1)%k.length];LS.set('cloudMode',LIVE.cloudMode);LIVE.cloud=true;LS.set('cloud','1');applyCloud();renderLive()};
   $('lvCm').onclick=()=>{LIVE.comm=!LIVE.comm;LS.set('comm',LIVE.comm?'1':'0');if(LIVE.comm)liveSubscribeAround();else liveStopSubs();renderLive()};
   $('lvSh').onclick=()=>{LIVE.shareOn?stopShare():startShare()};
   if($('lvCp'))$('lvCp').onclick=()=>{if(navigator.share)navigator.share({url:shareLink()}).catch(()=>{});else if(navigator.clipboard)navigator.clipboard.writeText(shareLink())};
@@ -1601,7 +1618,7 @@ function renderLive(){
 }
 $('btnSos').onclick=sosPanel;
 $('btnLive').onclick=()=>{const p=$('livePanel');if(p.style.display==='block'){p.style.display='none'}else{renderLive();p.style.display='block'}};
-applyTraffic();applyGibs();drawReports();
+applyTraffic();applyGibs();applyCloud();drawReports();
 (function(){const q=new URLSearchParams(location.search).get('live');if(q&&/^[a-z0-9]{6,32}$/i.test(q))startViewer(q);else setTimeout(liveSubscribeAround,2500)})();
 
 
@@ -1991,6 +2008,8 @@ function ctlParse(alts){
   if(hasRe(a,/മനോഹര|scenic|beautiful route|കാഴ്ച(കൾ)? ഉള്ള വഴി/))return{a:'scenic'};
   if(hasRe(a,/സാറ്റലൈറ്റ്.*(കാണിക്ക|മാറ്റ്|ഓൺ)|show satellite|satellite view|قمر صناعي/))return{a:'tiles',v:'sat'};
   if(hasRe(a,/(സാധാരണ|നോർമൽ).*മാപ്പ്|normal map|standard map|map view/))return{a:'tiles',v:'map'};
+  if(hasRe(a,/മേഘ|cloud|غيوم|سحب/)&&hasRe(a,/ഓഫ്|മറയ്ക്ക|hide|\boff\b/))return{a:'cloud',v:false};
+  if(hasRe(a,/മേഘ|cloud|غيوم|سحب/))return{a:'cloud',v:true};
   if(hasRe(a,/ട്രാഫിക്|traffic|ازدحام/)&&hasRe(a,/ഓഫ്|മറയ്ക്ക|hide|\boff\b/))return{a:'traffic',v:false};
   if(hasRe(a,/ട്രാഫിക്|traffic|ازدحام/)&&hasRe(a,/ഓൺ|കാണിക്ക|show|\bon\b/))return{a:'traffic',v:true};
   if(hasRe(a,/സൂം ഇൻ|zoom in|വലുതാക്ക|تكبير/))return{a:'zoom',v:1};
@@ -2024,6 +2043,7 @@ async function ctlDo(c){
     case 'scenic':return scenicFlow();
     case 'tiles':if(tileMode!==c.v){map.removeLayer(TILES[tileMode]);tileMode=c.v;TILES[tileMode].addTo(map);LS.set('tiles',tileMode);$('btnLayer').textContent=lyIc(tileMode)}return ok(c.v==='sat'?X(['സാറ്റലൈറ്റ് കാണിക്കുന്നു','Satellite view','عرض القمر الصناعي']):X(['സാധാരണ മാപ്പ്','Normal map','الخريطة']));
     case 'traffic':LIVE.traffic=c.v;LS.set('traffic',c.v?'1':'0');if(c.v&&!LS.get('ttkey'))return ok(X(['ട്രാഫിക്കിന് TomTom key വേണം, 🔴 ബട്ടണിൽ ചേർക്കൂ','Traffic needs a TomTom key','يلزم مفتاح TomTom']));applyTraffic();return ok(c.v?X(['ട്രാഫിക് കാണിക്കുന്നു','Traffic on','تم']):X(['ട്രാഫിക് ഓഫ്','Traffic off','تم']));
+    case 'cloud':LIVE.cloud=c.v;LS.set('cloud',c.v?'1':'0');applyCloud();return ok(c.v?X(['ലൈവ് മേഘചിത്രം കാണിക്കുന്നു','Cloud imagery on','تم']):X(['മേഘചിത്രം ഓഫ്','Cloud imagery off','تم']));
     case 'zoom':map.setZoom(map.getZoom()+c.v);return;
     case 'recenter':{follow=true;const p=await getPos();if(p)map.setView([p.lat,p.lon],Math.max(map.getZoom(),15));return ok(X(['ഇതാണ് നിങ്ങളുടെ സ്ഥലം','This is your location','هذا موقعك']))}
     case 'saveFav':saveFav(true);return ok(X(['ഇഷ്ടങ്ങളിൽ സേവ് ചെയ്തു','Saved to favourites','تم الحفظ']));
@@ -2709,6 +2729,7 @@ function stylePanel(){
   pn.querySelectorAll('[data-th]').forEach(e=>e.onclick=()=>{LS.set('theme',e.dataset.th);applyTheme();stylePanel()});
   $('stX').onclick=()=>{pn.style.display='none'};
 }
+GUIDE[3].i.push(['☁️','ലൈവ് മേഘചിത്രം','Live cloud imagery','🔴 പാനലിൽ ON ആക്കൂ (അല്ലെങ്കിൽ "മേഘം കാണിക്കൂ"). EUMETSAT ഉപഗ്രഹത്തിൽ നിന്ന് മേഘം/മഴ/പൊടിക്കാറ്റ് ~10-15 മിനിറ്റിൽ പുതുക്കി കാണാം. 🔀 കൊണ്ട് പകൽ/ഇൻഫ്രാറെഡ്/പൊടി മാറ്റാം. റോഡോ വണ്ടിയോ കാണില്ല.','Turn ON in the 🔴 panel (or say "show clouds"). Meteosat/EUMETSAT clouds, rain and dust refreshed every ~10-15 min; 🔀 switches day/infrared/dust. Roads and vehicles are not visible.']);
 GUIDE[3].i.push(['🎨','സ്റ്റൈൽ / തീം','Style / theme','"സ്റ്റൈൽ" ചിപ്പ്: ക്ലാസിക്, ഗ്ലാസ്, ഡാഷ്ബോർഡ് (കാർ ഡിസ്പ്ലേ), മിനിമൽ എന്നിവയിൽ ഏതും തിരഞ്ഞെടുക്കാം; ആക്സൻ്റ് നിറവും (നീല/ടീൽ/വയലറ്റ്/ഓറഞ്ച്) പകൽ/രാത്രി മോഡും അവിടെ തന്നെ മാറ്റാം.','The "Style" chip lets you choose Classic, Glass, Dashboard (car display) or Minimal, plus the accent colour (blue / teal / violet / orange) and day/night mode.']);
 
 
