@@ -1018,7 +1018,7 @@ async function onPos(lat,lon,acc,spd){
     const d=hav(p,[st.maneuver.location[1],st.maneuver.location[0]]);
     if(d<nav.minD)nav.minD=d;
     const last=st.maneuver.type==='arrive';
-    if(last&&d<25){say(SP().arrived);const n=nav;setTimeout(()=>{if(nav===n)stopNav(true)},4000);return}
+    if(last&&d<25){say(SP().arrived);const n=nav;setTimeout(()=>{if(nav===n){const sm=n.sim;stopNav(true);if(!sm)parkAsk()}},4000);return}
     if(!last&&(d<25||(nav.minD<80&&d>nav.minD+25))){if(st.maneuver.type==='waypoint'&&d<60&&STOPS.length){STOPS.shift();drawStops()}nav.k++;nav.far=nav.near=nav.now=false;nav.minD=1e9;continue}
     const sl=steps[nav.k-1].distance,P=SP(),L2=spokenLang();
     if(!silentStep(st)){
@@ -1405,7 +1405,7 @@ $('repHaz').onclick=()=>{if(addReport('hazard'))say(SP().reported(T[spokenLang()
 
 
 /* ====================== LIVE: traffic, satellite, shared reports, location share ====================== */
-const APP_VERSION='v2.1 · 04 Dec 2026 · build 14';
+const APP_VERSION='v2.2 · 04 Dec 2026 · build 15';
 $('verTag').textContent=APP_VERSION;
 async function forceUpdate(){try{const rs=await navigator.serviceWorker.getRegistrations();for(const x of rs)await x.unregister();const ks=await caches.keys();for(const k of ks)await caches.delete(k)}catch(e){}location.href=location.pathname+'?u='+Date.now()}
 const NTFY='https://ntfy.sh/';
@@ -1548,7 +1548,7 @@ const getPl=k=>{try{return JSON.parse(LS.get('pl_'+k)||'null')}catch(e){return n
 async function savePl(k){
   const p=await getPos();if(!p){sayInfo(SP().noGps,'⚠️');return}
   const c=XCH.find(x=>x.id===k);
-  LS.set('pl_'+k,JSON.stringify({lat:p.lat,lon:p.lon,name:c.l[XI[spokenLang()]||0],sub:''}));
+  LS.set('pl_'+k,JSON.stringify({lat:p.lat,lon:p.lon,name:c.l[XI[spokenLang()]||0],sub:'',t:Date.now()}));if(k==='car'){try{drawCar();revFill('car')}catch(e){}}
   const m=k==='car'?X(['വണ്ടി പാർക്ക് ചെയ്ത സ്ഥലം സേവ് ചെയ്തു','Car location saved','تم حفظ موقع السيارة']):X(['ഇപ്പോഴത്തെ സ്ഥലം "'+c.l[0]+'" ആയി സേവ് ചെയ്തു','Current location saved as '+c.l[1],'تم حفظ الموقع الحالي'])
   sayInfo(c.ic+' '+m,c.ic,3500);try{speak(m)}catch(e){}
 }
@@ -1568,6 +1568,7 @@ async function xChip(id,long){
   if(id==='dep')return departPanel();
   if(id==='fam')return grpPanel();
   const have=getPl(id);
+  if(id==='car'&&have&&!long)return carPanel();
   if(long||!have){await savePl(id);return}
   const my=++flow;goTo(have,[have],false,my);
 }
@@ -2229,6 +2230,89 @@ function gArrival(d){
     try{if('Notification' in window&&Notification.permission==='granted')new Notification('Map with Shabee',{body:m})}catch(e){}
   }
 }
+
+
+/* ====================== v2.2: long-press on map, parked car memory ====================== */
+const pickLayer=L.layerGroup().addTo(map),carLayer=L.layerGroup().addTo(map);
+let PK=null;
+const agoTxt=t=>{if(!t)return '';const m=Math.max(1,Math.round((Date.now()-t)/60000));
+  if(m<60)return X([m+' മിനിറ്റ് മുമ്പ്',m+' min ago',`منذ ${m} د`]);
+  const h=Math.round(m/60);if(h<24)return X([h+' മണിക്കൂർ മുമ്പ്',h+' h ago',`منذ ${h} س`]);
+  const d=Math.round(h/24);return X([d+' ദിവസം മുമ്പ്',d+' days ago',`منذ ${d} يوم`])};
+const kmTxt=m=>m<1000?Math.round(m/10)*10+' '+U().m:(m/1000).toFixed(m<10000?1:0)+' '+U().km;
+async function revGeo(lat,lon){
+  try{const j=await fetchJSON(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&lat=${lat}&lon=${lon}&accept-language=${spokenLang()}`,6000);
+    const a=j.address||{};const nm=j.name||a.road||a.neighbourhood||a.suburb||(j.display_name||'').split(',')[0]||'';
+    return{name:nm,sub:(j.display_name||'').split(',').slice(0,3).join(',')}}catch(e){return null}
+}
+async function revFill(k){const v=getPl(k);if(!v)return;const r=await revGeo(v.lat,v.lon);if(r&&r.sub){v.sub=r.sub;LS.set('pl_'+k,JSON.stringify(v))}}
+function drawCar(){
+  carLayer.clearLayers();const c=getPl('car');if(!c)return;
+  L.marker([c.lat,c.lon],{icon:L.divIcon({className:'',html:'<div class="pin" style="background:#1a73e8">🅿️</div>',iconSize:[34,34],iconAnchor:[17,34]})}).on('click',carPanel).addTo(carLayer);
+}
+function carPanel(){
+  const c=getPl('car'),pn=$('livePanel');
+  if(!c){sayInfo(X(['വണ്ടി പാർക്ക് ചെയ്ത സ്ഥലം സേവ് ചെയ്തിട്ടില്ല. മാപ്പിൽ ലോങ് പ്രസ് ചെയ്യൂ.','No parked car saved. Long-press the map.','لا يوجد موقع محفوظ']),'🅿️',4000);return}
+  const dd=cur?hav([cur.lat,cur.lon],[c.lat,c.lon]):null;
+  pn.innerHTML=`<h3>🅿️ ${X(['എൻ്റെ വണ്ടി','My car','سيارتي'])}</h3>
+  <div class="lr"><b>${esc(c.sub?c.sub.split(',').slice(0,2).join(','):X(['സ്ഥലം','Saved location','الموقع']))}<small>${c.t?'🕒 '+agoTxt(c.t)+' · '+new Date(c.t).toLocaleString():''}${dd!=null?' · 📏 '+kmTxt(dd)+' '+X(['(നേർരേഖ)','(straight)','(مباشر)']):''}</small></b></div>
+  ${c.note?`<div class="lr"><b>📝 ${esc(c.note)}</b></div>`:''}
+  <div class="lr" style="flex-wrap:wrap"><button class="lb on" id="cpGo">▶️ ${X(['വഴി കാണിക്കൂ','Navigate','توجيه'])}</button><button class="lb" id="cpMap">🗺️ ${X(['മാപ്പിൽ','On map','الخريطة'])}</button><button class="lb" id="cpNote">📝 ${X(['കുറിപ്പ്','Note','ملاحظة'])}</button><button class="lb" id="cpSh">📤</button><button class="lb" id="cpNew">📍 ${X(['ഇവിടെ പുതിയത്','Park here now','هنا'])}</button><button class="lb" id="cpDel">🗑️</button><button class="lb" id="cpX">✕</button></div>`;
+  pn.style.display='block';
+  $('cpX').onclick=()=>{pn.style.display='none'};
+  $('cpGo').onclick=()=>{pn.style.display='none';const my=++flow;goTo(c,[c],false,my)};
+  $('cpMap').onclick=()=>{pn.style.display='none';follow=false;map.setView([c.lat,c.lon],17)};
+  $('cpNote').onclick=()=>{const v=prompt(X(['കുറിപ്പ് (ഉദാ: ബേസ്മെൻറ് 2, തൂൺ B7)','Note (e.g. Level 2, pillar B7)','ملاحظة']),c.note||'');if(v!==null){c.note=v.slice(0,80);LS.set('pl_car',JSON.stringify(c));carPanel()}};
+  $('cpSh').onclick=()=>{const u='https://maps.google.com/?q='+c.lat+','+c.lon;if(navigator.share)navigator.share({title:X(['എൻ്റെ വണ്ടി','My car','سيارتي']),text:u}).catch(()=>{});else if(navigator.clipboard)navigator.clipboard.writeText(u)};
+  $('cpNew').onclick=async()=>{await savePl('car');carPanel()};
+  $('cpDel').onclick=()=>{if(confirm(X(['ഒഴിവാക്കട്ടെ?','Remove?','حذف؟']))){LS.set('pl_car','null');drawCar();pn.style.display='none'}};
+}
+function parkAsk(){
+  const pn=$('livePanel');
+  pn.innerHTML=`<h3>🅿️ ${X(['വണ്ടി ഇവിടെ പാർക്ക് ചെയ്തോ?','Parked your car here?','هل أوقفت سيارتك هنا؟'])}</h3><div class="lr" style="flex-wrap:wrap"><button class="lb on" id="paY" style="flex:1;padding:12px">${X(['അതെ, സേവ് ചെയ്യൂ','Yes, save','نعم'])}</button><button class="lb" id="paN" style="flex:1;padding:12px">${X(['വേണ്ട','No','لا'])}</button></div>`;
+  pn.style.display='block';let tm=setTimeout(()=>{if($('paN'))pn.style.display='none'},30000);
+  $('paN').onclick=()=>{clearTimeout(tm);pn.style.display='none'};
+  $('paY').onclick=async()=>{clearTimeout(tm);pn.style.display='none';await savePl('car')};
+}
+function pickPanel(){
+  const pn=$('livePanel'),q=PK;
+  pn.innerHTML=`<h3>📌 <span id="pkN">${esc(q.name)}</span></h3>
+  <div class="lr"><b id="pkD">${cur?'📏 '+kmTxt(hav([cur.lat,cur.lon],[q.lat,q.lon]))+' '+X(['(നേർരേഖ)','(straight line)','(مباشر)']):''}<small id="pkS">${esc((q.sub||'').split(',').slice(0,3).join(','))}</small></b></div>
+  <div class="lr" style="flex-wrap:wrap"><button class="lb on" id="pkGo" style="padding:10px 16px">▶️ ${X(['പോകാം','Go','اذهب'])}</button><button class="lb" id="pkCar">🅿️ ${X(['വണ്ടി ഇവിടെ','My car here','سيارتي'])}</button><button class="lb" id="pkFav">⭐ ${X(['സേവ്','Save','حفظ'])}</button><button class="lb" id="pkHome">🏠</button><button class="lb" id="pkOff">🏢</button>${dest?`<button class="lb" id="pkStop">➕ ${X(['സ്റ്റോപ്പ്','Stop','محطة'])}</button>`:''}<button class="lb" id="pkX">✕</button></div>`;
+  pn.style.display='block';
+  const close=()=>{pn.style.display='none';pickLayer.clearLayers()};
+  $('pkX').onclick=close;
+  $('pkGo').onclick=()=>{pn.style.display='none';pickLayer.clearLayers();const my=++flow;goTo(Object.assign({},PK),[PK],false,my)};
+  const setP=(k,ic,lbl)=>{LS.set('pl_'+k,JSON.stringify({lat:PK.lat,lon:PK.lon,name:lbl,sub:PK.sub||'',t:Date.now()}));sayInfo(ic+' '+X(['സേവ് ചെയ്തു: ','Saved: ','تم الحفظ: '])+lbl,ic,3000);if(k==='car')drawCar();close()};
+  $('pkCar').onclick=()=>setP('car','🅿️',X(['എൻ്റെ വണ്ടി','My car','سيارتي']));
+  $('pkHome').onclick=()=>setP('home','🏠',X(['വീട്','Home','المنزل']));
+  $('pkOff').onclick=()=>setP('office','🏢',X(['ഓഫീസ്','Office','العمل']));
+  $('pkFav').onclick=()=>{const n=prompt(X(['ഈ സ്ഥലത്തിന് പേര്','Name for this place','اسم المكان']),PK.name);if(!n)return;const a=getFavs().filter(f=>f.name.toLowerCase()!==n.toLowerCase());a.unshift({name:n.slice(0,40),lat:PK.lat,lon:PK.lon,sub:PK.sub||''});setFavs(a);sayInfo('⭐ '+n,'⭐',2500);close()};
+  if($('pkStop'))$('pkStop').onclick=async()=>{pn.style.display='none';pickLayer.clearLayers();await addStopPlace(Object.assign({},PK))};
+}
+async function mapPick(ll){
+  const lat=+ll.lat.toFixed(6),lon=+ll.lng.toFixed(6);
+  pickLayer.clearLayers();L.marker([lat,lon],{icon:pinIcon('📌'),interactive:false}).addTo(pickLayer);
+  PK={lat,lon,name:lat.toFixed(5)+', '+lon.toFixed(5),sub:''};const me=PK;pickPanel();
+  revGeo(lat,lon).then(r=>{if(r&&PK===me){if(r.name)me.name=r.name;me.sub=r.sub;const a=$('pkN'),b=$('pkS');if(a)a.textContent=me.name;if(b)b.textContent=me.sub.split(',').slice(0,3).join(',')}});
+  if(cur){try{const j=await fetchJSON(`https://router.project-osrm.org/route/v1/driving/${cur.lon},${cur.lat};${lon},${lat}?overview=false`,8000);
+    const r=j.routes&&j.routes[0];const d=$('pkD');if(r&&PK===me&&d)d.innerHTML='🚗 '+kmTxt(r.distance)+' · '+durTxt(Math.max(1,Math.round(r.duration/60)))+'<small id="pkS">'+esc((me.sub||'').split(',').slice(0,3).join(','))+'</small>'}catch(e){}}
+}
+(function(){
+  const el=map.getContainer();let tm=null,sx=0,sy=0;
+  const stop=()=>{if(tm){clearTimeout(tm);tm=null}};
+  el.addEventListener('pointerdown',e=>{
+    if(e.target.closest('.leaflet-control,.leaflet-marker-icon,button')||(e.pointerType==='mouse'&&e.button!==0))return;
+    if(tm){stop();return}
+    sx=e.clientX;sy=e.clientY;
+    tm=setTimeout(()=>{tm=null;const r=el.getBoundingClientRect();try{navigator.vibrate&&navigator.vibrate(35)}catch(_){}mapPick(map.containerPointToLatLng([sx-r.left,sy-r.top]))},650);
+  });
+  el.addEventListener('pointermove',e=>{if(tm&&Math.hypot(e.clientX-sx,e.clientY-sy)>12)stop()});
+  ['pointerup','pointercancel','pointerleave'].forEach(t=>el.addEventListener(t,stop));
+  map.on('zoomstart movestart',stop);
+  el.addEventListener('contextmenu',e=>e.preventDefault());
+})();
+drawCar();
 
 /* ====================== search box & suggestions ====================== */
 let sgT=null,sgSeq=0;

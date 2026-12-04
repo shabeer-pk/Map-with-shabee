@@ -1,4 +1,4 @@
-const C='shabee-v6',TC='tiles-v1';
+const C='shabee-v7',TC='tiles-v1';
 const SHELL=['./','./index.html','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C&&x!==TC).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
