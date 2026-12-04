@@ -640,7 +640,7 @@ function setView(v){
 
 /* ====================== geocoding ====================== */
 async function fetchJSON(url,ms,opt){
-  const ac=new AbortController();const t=setTimeout(()=>ac.abort(),ms||8000);
+  const ac=new AbortController();const t=setTimeout(()=>ac.abort(),ms||5000);
   try{const r=await fetch(url,Object.assign({signal:ac.signal},opt||{}));if(!r.ok)throw new Error(r.status);return await r.json()}
   finally{clearTimeout(t)}
 }
@@ -660,14 +660,34 @@ async function gMeteo(q,L2){
   try{const j=await fetchJSON(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=5&language=${L2}&format=json`);
     return (j.results||[]).map(x=>({lat:x.latitude,lon:x.longitude,name:x.name,sub:[x.admin1,x.country].filter(Boolean).join(', ')}))}catch(e){return[]}
 }
+async function gTomTom(q){
+  const k=LS.get('ttkey');if(!k||q.length<2)return[];
+  const b=cur?`&lat=${cur.lat.toFixed(4)}&lon=${cur.lon.toFixed(4)}`:'&lat=21.54&lon=39.17';
+  try{const j=await fetchJSON(`https://api.tomtom.com/search/2/search/${encodeURIComponent(q)}.json?key=${encodeURIComponent(k)}&limit=5&language=en-GB${b}`,4000);
+    return (j.results||[]).filter(x=>x.position).map(x=>({lat:x.position.lat,lon:x.position.lon,name:(x.poi&&x.poi.name)||(x.address&&(x.address.municipalitySubdivision||x.address.streetName))||q,sub:(x.address&&x.address.freeformAddress)||''}))}catch(e){return[]}
+}
+/* run lookups in parallel (small stagger) and return the first non-empty answer */
+function raceFirst(steps){
+  return new Promise(res=>{
+    let left=steps.length,done=false;if(!left)return res([]);
+    steps.forEach((st,i)=>setTimeout(async()=>{
+      let r=[];try{r=await st()}catch(e){}
+      if(done)return;
+      if(r&&r.length){done=true;res(r)}else if(--left===0){done=true;res([])}
+    },i*350));
+  });
+}
+const GCACHE=new Map();
 function dedupe(a){const s=new Set();return a.filter(x=>{const k=x.lat.toFixed(2)+','+x.lon.toFixed(2);if(s.has(k))return false;s.add(k);return true})}
 async function geocodeCascade(q){
+  const key=q.trim().toLowerCase();if(GCACHE.has(key))return GCACHE.get(key);
   const lat=toLatin(q);const steps=[];
-  if(hasMl(q)){steps.push(()=>gMeteo(q,'ml'),()=>gNominatim(lat),()=>gNominatim(q),()=>gMeteo(lat,'en'),()=>gPhoton(lat),()=>gPhoton(q))}
-  else if(hasAr(q)){steps.push(()=>gMeteo(q,'ar'),()=>gNominatim(q),()=>gPhoton(q))}
-  else{steps.push(()=>gNominatim(q),()=>gPhoton(q),()=>gMeteo(q,'en'))}
-  for(const s of steps){const r=await s();if(r.length)return dedupe(r)}
-  return[];
+  if(hasMl(q)){steps.push(()=>gMeteo(q,'ml'),()=>gTomTom(lat),()=>gNominatim(lat),()=>gPhoton(lat),()=>gNominatim(q),()=>gMeteo(lat,'en'))}
+  else if(hasAr(q)){steps.push(()=>gMeteo(q,'ar'),()=>gTomTom(q),()=>gNominatim(q),()=>gPhoton(q))}
+  else{steps.push(()=>gTomTom(q),()=>gNominatim(q),()=>gPhoton(q),()=>gMeteo(q,'en'))}
+  const r=dedupe(await raceFirst(steps));
+  if(r.length)GCACHE.set(key,r);
+  return r;
 }
 async function resolvePlace(alts){
   for(const raw of alts.slice(0,3)){
@@ -676,7 +696,7 @@ async function resolvePlace(alts){
     if(!it.q)continue;
     const al=aliasLookup(it.q);
     if(al){
-      let r=await gNominatim(al.q);if(!r.length)r=await gPhoton(al.q);
+      let r=await raceFirst([()=>gTomTom(al.q),()=>gNominatim(al.q),()=>gPhoton(al.q)]);
       if(r.length)return{list:dedupe(r)};
     }
     const r=await geocodeCascade(it.q);
@@ -1479,11 +1499,11 @@ $('q').addEventListener('input',()=>{
   const seq=++sgSeq;
   sgT=setTimeout(async()=>{
     const al=aliasSuggest(v);
-    const ph=await gPhoton(toLatin(v));
+    const lv=toLatin(v);const ph=await raceFirst([()=>gTomTom(lv),()=>gPhoton(lv)]);
     if(seq!==sgSeq)return;
     const seen=new Set(al.map(a=>a.name.toLowerCase()));
     showSuggest(al.concat(ph.filter(p=>!seen.has(p.name.toLowerCase())).slice(0,4)));
-  },320);
+  },250);
 });
 $('q').addEventListener('keydown',e=>{
   if(e.key==='Enter'){const v=$('q').value.trim();if(v){hideSuggest();$('q').blur();searchFlow([v],false,++flow)}}
