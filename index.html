@@ -1201,6 +1201,7 @@ function navTick(lat,lon,spd){
   }
   $('lim').style.display=lim?'flex':'none';if(lim)$('limV').textContent=lim;
   try{driveTick(spd,lim)}catch(e){}
+  try{if(!nav.sim&&Date.now()-(nav.wxT||0)>600000)wxWatch()}catch(e){}
   if(opts.tips&&nav.s>=nav.nextTip&&!nav.tipBusy)autoTip();
   try{fuelTick()}catch(e){}
 }
@@ -1448,7 +1449,7 @@ $('repAcc').onclick=()=>{if(addReport('accident'))say(SP().reported(T[spokenLang
 
 
 /* ====================== LIVE: traffic, satellite, shared reports, location share ====================== */
-const APP_VERSION='v2.5 · 04 Dec 2026 · build 18';
+const APP_VERSION='v2.6 · 04 Dec 2026 · build 19';
 $('verTag').textContent=APP_VERSION;$('verTag').style.pointerEvents='auto';$('verTag').onclick=()=>openGuide();
 async function forceUpdate(){try{const rs=await navigator.serviceWorker.getRegistrations();for(const x of rs)await x.unregister();const ks=await caches.keys();for(const k of ks)await caches.delete(k)}catch(e){}location.href=location.pathname+'?u='+Date.now()}
 const NTFY='https://ntfy.sh/';
@@ -1588,6 +1589,7 @@ const XCH=[
  {id:'off',ic:'📴',l:['ഓഫ്‌ലൈൻ റൂട്ട്','Offline route','مسار دون اتصال']},
  {id:'dep',ic:'⏰',l:['ഇറങ്ങേണ്ട സമയം','When to leave','متى أغادر']},
  {id:'fam',ic:'👨‍👩‍👧',l:['ഫാമിലി','Family','العائلة']},
+ {id:'badge',ic:'🏆',l:['ബാഡ്ജുകൾ','Badges','الأوسمة']},
  {id:'rpt',ic:'📊',l:['ഡ്രൈവിംഗ് റിപ്പോർട്ട്','Driving report','تقرير القيادة']},
  {id:'theme',ic:'🌓',l:['തീം','Theme','المظهر']}];
 const getPl=k=>{try{return JSON.parse(LS.get('pl_'+k)||'null')}catch(e){return null}};
@@ -1614,6 +1616,7 @@ async function xChip(id,long){
   if(id==='dep')return departPanel();
   if(id==='fam')return grpPanel();
   if(id==='help')return openGuide();
+  if(id==='badge')return showBadges();
   if(id==='rpt')return showReport();
   if(id==='theme')return cycleTheme();
   const have=getPl(id);
@@ -1673,18 +1676,21 @@ function logTrip(n){
   a.push({t:n.t0||Date.now(),to:(dest&&dest.name)||'',km:+(n.s/1000).toFixed(1),min:Math.round((Date.now()-(n.t0||Date.now()))/60000),pts:cs.filter((_,i)=>i%stp===0).map(c=>[+c[0].toFixed(5),+c[1].toFixed(5)]),sc:(driveScore(n)||{}).score,hb:(driveScore(n)||{}).brake,ov:(driveScore(n)||{}).over,mx:(driveScore(n)||{}).max});
   {const ds=driveScore(n);if(ds){setTimeout(()=>{const m=X(['ഡ്രൈവിങ് സ്കോർ '+ds.score+' / 100. '+(ds.brake?ds.brake+' തവണ ശക്തമായി ബ്രേക്ക് ചെയ്തു. ':'')+(ds.over>20?'അമിതവേഗത്തിൽ '+ds.over+' സെക്കൻഡ്.':''),'Driving score '+ds.score+' out of 100. '+(ds.brake?ds.brake+' hard brakes. ':'')+(ds.over>20?ds.over+' s over the limit.':''),'تقييم القيادة '+ds.score]);speak(m);sayInfo('⭐ '+m,'⭐',9000)},2500)}}
   LS.set('trips',JSON.stringify(a.slice(-100)));
+  try{lifeAdd(a)}catch(e){}
+  setTimeout(()=>{try{badgeCheck()}catch(e){}},9000);
 }
 function showTrips(){
   let a=[];try{a=JSON.parse(LS.get('trips')||'[]')}catch(e){}
   const p=$('livePanel');
   const tot=a.reduce((x,y)=>x+y.km,0),mins=a.reduce((x,y)=>x+y.min,0);
   p.innerHTML=`<h3>🚗 ${X(['എൻ്റെ യാത്രകൾ','My trips','رحلاتي'])}</h3>`+
-   (a.length?`<div class="lr"><b>${X(['ആകെ','Total','المجموع'])}: ${tot.toFixed(1)} km · ${Math.floor(mins/60)}h ${mins%60}m<small>${a.length} ${X(['യാത്രകൾ','trips','رحلات'])}</small></b></div>`+a.slice(-10).reverse().map(t=>`<div class="lr"><b>${esc(t.to||'—')}<small>${new Date(t.t).toLocaleString([],{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}</small></b><span>${t.sc?'⭐'+t.sc+' · ':''}${t.km} km · ${t.min} min</span>${t.pts?`<button class="lb" data-img="${a.indexOf(t)}">🖼️</button>`:''}</div>`).join('')
+   (a.length?`<div class="lr"><b>${X(['ആകെ','Total','المجموع'])}: ${tot.toFixed(1)} km · ${Math.floor(mins/60)}h ${mins%60}m<small>${a.length} ${X(['യാത്രകൾ','trips','رحلات'])}</small></b></div>`+a.slice(-10).reverse().map(t=>`<div class="lr"><b>${esc(t.to||'—')}<small>${new Date(t.t).toLocaleString([],{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}</small></b><span>${t.sc?'⭐'+t.sc+' · ':''}${t.km} km · ${t.min} min</span>${t.pts?`<button class="lb" data-img="${a.indexOf(t)}">🖼️</button><button class="lb" data-vid="${a.indexOf(t)}">🎬</button>`:''}</div>`).join('')
    :`<div class="lr"><b>${X(['ഇതുവരെ യാത്രകളില്ല. നാവിഗേഷൻ തുടങ്ങി നിർത്തിയാൽ ഇവിടെ സേവ് ആകും.','No trips yet. They are saved after you navigate.','لا توجد رحلات بعد'])}</b></div>`)+
    `<div class="lr"><button class="lb" id="trClr">🗑️ ${X(['മായ്ക്കുക','Clear','مسح'])}</button><b></b><button class="lb" id="trX">✕</button></div>`;
   p.style.display='block';
   $('trX').onclick=()=>{p.style.display='none'};
   p.querySelectorAll('[data-img]').forEach(b=>b.onclick=()=>shareTripImage(+b.dataset.img));
+  p.querySelectorAll('[data-vid]').forEach(b=>b.onclick=()=>tripVideo(+b.dataset.vid));
   $('trClr').onclick=()=>{LS.set('trips','[]');showTrips()};
 }
 
@@ -2211,7 +2217,7 @@ async function recomputeRoute(){
 }
 async function addStopPlace(pl){
   if(!dest){say(X(['ആദ്യം ലക്ഷ്യസ്ഥാനം തിരയൂ','Search your destination first','ابحث عن الوجهة أولاً']));return}
-  if(STOPS.length>=8){sayInfo(X(['പരമാവധി 8 സ്റ്റോപ്പ്','Max 8 stops','الحد 8']),'⚠️',3000);return}
+  if(STOPS.length>=12){sayInfo(X(['പരമാവധി 12 സ്റ്റോപ്പ്','Max 12 stops','الحد 12']),'⚠️',3000);return}
   STOPS.push({lat:pl.lat,lon:pl.lon,name:pl.name,sub:pl.sub||''});
   sayInfo('📍 '+X(['സ്റ്റോപ്പ് ചേർത്തു: ','Stop added: ','تمت الإضافة: '])+pl.name,'📍',2500);
   await recomputeRoute();
@@ -2220,10 +2226,12 @@ function stopsPanel(){
   const pn=$('livePanel');
   pn.innerHTML=`<h3>📍 ${X(['സ്റ്റോപ്പുകൾ','Stops','المحطات'])}</h3>`+
    (STOPS.length?STOPS.map((p,i)=>`<div class="lr"><span style="font-weight:700">${i+1}</span><b>${esc(p.name)}<small>${esc((p.sub||'').split(',').slice(0,2).join(','))}</small></b><button class="lb" data-u="${i}">↑</button><button class="lb" data-r="${i}">✕</button></div>`).join(''):`<div class="lr"><b>${X(['സ്റ്റോപ്പുകളൊന്നുമില്ല','No stops yet','لا محطات'])}</b></div>`)+
+   (STOPS.length>=2?`<div class="lr"><b>${X(['ഏറ്റവും ചെറിയ ക്രമത്തിൽ സ്വയം ക്രമീകരിക്കാം','Auto-order for the shortest trip','ترتيب تلقائي'])}</b><button class="lb on" id="spOpt">🔀 ${X(['ക്രമീകരിക്കൂ','Optimize','رتب'])}</button></div>`:'')+
    `<div class="lr"><b><input id="spQ" style="width:100%;padding:9px;border-radius:8px;border:1px solid #8886;background:transparent;color:inherit;font-size:15px" placeholder="${X(['സ്റ്റോപ്പ് സ്ഥലം തിരയൂ (ഉദാ: Al Rawdah Mall)','Search a stop place','ابحث عن محطة'])}"></b><button class="lb on" id="spAdd">➕</button></div><div id="spOut"></div>
    <div class="lr"><b style="font-size:11px;color:var(--mut);font-weight:400">${X(['സ്റ്റോപ്പുകൾ ചേർത്ത ക്രമത്തിൽ പോകും. ↑ അമർത്തി ക്രമം മാറ്റാം.','Stops are visited in the order added; ↑ moves one up.','بالترتيب'])}</b><button class="lb" id="spX">✕</button></div>`;
   pn.style.display='block';
   $('spX').onclick=()=>{pn.style.display='none'};
+  if($('spOpt'))$('spOpt').onclick=async()=>{await optimizeStops();stopsPanel()};
   pn.querySelectorAll('[data-r]').forEach(b=>b.onclick=async()=>{STOPS.splice(+b.dataset.r,1);stopsPanel();await recomputeRoute()});
   pn.querySelectorAll('[data-u]').forEach(b=>b.onclick=async()=>{const i=+b.dataset.u;if(i>0){[STOPS[i-1],STOPS[i]]=[STOPS[i],STOPS[i-1]];stopsPanel();await recomputeRoute()}});
   $('spAdd').onclick=async()=>{
@@ -2484,6 +2492,159 @@ function openGuide(){
   };
   g.style.display='block';draw();g.scrollTop=0;
 }
+
+
+/* ====================== v2.6: trip replay video, badges, weather watch, stop optimizer ====================== */
+async function optimizeStops(){
+  if(STOPS.length<2||!dest)return;const o=await getPos();if(!o)return;
+  const before=STOPS.slice();let order=null;
+  try{
+    const pts=[o].concat(STOPS,[dest]);
+    const j=await fetchJSON('https://router.project-osrm.org/trip/v1/driving/'+pts.map(p=>p.lon+','+p.lat).join(';')+'?roundtrip=false&source=first&destination=last&overview=false',14000);
+    if(j&&j.code==='Ok'&&j.waypoints&&j.waypoints.length===pts.length)order=STOPS.map((st,k)=>({st,pos:j.waypoints[k+1].waypoint_index})).sort((a,b)=>a.pos-b.pos).map(x=>x.st);
+  }catch(e){}
+  if(!order){ /* fallback: nearest neighbour */
+    let left=STOPS.slice(),at=[o.lat,o.lon];order=[];
+    while(left.length){let bi=0,bd=1e18;left.forEach((p,i)=>{const d=hav(at,[p.lat,p.lon]);if(d<bd){bd=d;bi=i}});const p=left.splice(bi,1)[0];order.push(p);at=[p.lat,p.lon]}
+  }
+  const same=order.every((p,i)=>p===before[i]);STOPS=order;
+  sayInfo('🔀 '+(same?X(['ക്രമം ഇപ്പോൾ തന്നെ മികച്ചതാണ്','The order is already the best','الترتيب مثالي']):X(['സ്റ്റോപ്പുകൾ ഏറ്റവും ചെറിയ ക്രമത്തിൽ മാറ്റി','Stops re-ordered for the shortest trip','تم ترتيب المحطات'])),'🔀',4000);
+  await recomputeRoute();
+}
+/* ---- weather watch during navigation ---- */
+async function wxWatch(){
+  const my=nav;if(!my||my.sim)return;my.wxT=Date.now();my.wxSeen=my.wxSeen||{};
+  try{
+    const rt=my.route,pts=routeSamples(rt,my.s,5),rj=await wxRoute(pts);if(nav!==my)return;
+    for(let i=1;i<pts.length;i++){
+      const pt=pts[i],r=rj[i]&&rj[i].hourly;if(!r)continue;
+      const k=Math.min(11,Math.round(pt.eta/3600));
+      const w=wxWarn(r.weather_code[k],r.precipitation_probability[k]||0,r.wind_gusts_10m[k],r.visibility[k],Math.round(r.temperature_2m[k]));
+      if(!w.length)continue;
+      const key=w[0].slice(0,2);if(my.wxSeen[key])continue;my.wxSeen[key]=1;
+      const km=Math.max(1,Math.round((pt.frac*rt.dist-my.s)/1000)),txt=w[0].replace(/[^\p{L}\p{N}\s.,–\-()]/gu,'').trim();
+      const m=X(['ഏകദേശം '+km+' കിലോമീറ്റർ മുന്നിൽ: '+txt+'. വേഗം കുറച്ച് ശ്രദ്ധിക്കൂ.','About '+km+' km ahead: '+txt+'. Slow down and take care.','بعد حوالي '+km+' كم: '+txt]);
+      sayInfo(w[0],'🌦️',9000);say(m);break;
+    }
+  }catch(e){}
+}
+/* ---- badges ---- */
+function lifeAdd(a){
+  let l=null;try{l=JSON.parse(LS.get('life')||'null')}catch(e){}
+  const t=a[a.length-1];
+  if(!l)l={km:a.reduce((x,y)=>x+(y.km||0),0),n:a.length};else{l.km+=t.km||0;l.n++}
+  LS.set('life',JSON.stringify(l));
+}
+function badgeList(){
+  let a=[];try{a=JSON.parse(LS.get('trips')||'[]')}catch(e){}
+  let l=null;try{l=JSON.parse(LS.get('life')||'null')}catch(e){}
+  l=l||{km:a.reduce((x,y)=>x+(y.km||0),0),n:a.length};
+  const hr=t=>new Date(t.t).getHours(),cnt=f=>a.filter(f).length;
+  const B=(id,ic,ml,en,dml,den,v,goal)=>({id,ic,t:[ml,en],d:[dml,den],v:Math.min(v,goal),goal,ok:v>=goal});
+  return[
+   B('t1','🚗','ആദ്യ യാത്ര','First trip','ആദ്യ യാത്ര പൂർത്തിയാക്കി','Completed your first trip',l.n,1),
+   B('t10','🛣️','10 യാത്രകൾ','10 trips','10 യാത്രകൾ','10 trips completed',l.n,10),
+   B('t50','🧭','50 യാത്രകൾ','50 trips','50 യാത്രകൾ','50 trips completed',l.n,50),
+   B('k100','📏','100 km','100 km','ആകെ 100 km','100 km in total',Math.round(l.km),100),
+   B('k500','🏁','500 km','500 km','ആകെ 500 km','500 km in total',Math.round(l.km),500),
+   B('k1000','🏆','1000 km','1,000 km','ആകെ 1000 km','1,000 km in total',Math.round(l.km),1000),
+   B('k5000','👑','5000 km','5,000 km','ആകെ 5000 km','5,000 km in total',Math.round(l.km),5000),
+   B('long','🌍','ദീർഘയാത്ര','Long haul','ഒറ്റ യാത്രയിൽ 300 km','300 km in a single trip',Math.max(0,...a.map(t=>t.km||0)),300),
+   B('safe','🛡️','സുരക്ഷിത ഡ്രൈവർ','Safe driver','10 km+ യാത്രയിൽ സ്കോർ 95+','Score 95+ on a 10 km+ trip',cnt(t=>t.sc>=95&&t.km>=10),1),
+   B('smooth','😌','സ്മൂത്ത് ഡ്രൈവർ','Smooth driver','5 യാത്രകളിൽ സ്കോർ 90+','Score 90+ on 5 trips',cnt(t=>t.sc>=90),5),
+   B('early','🌅','പുലർകാല യാത്രികൻ','Early bird','പുലർച്ചെ 4–6 മണിക്ക് 3 യാത്രകൾ','3 trips between 4 and 6 am',cnt(t=>hr(t)>=4&&hr(t)<6),3),
+   B('night','🌙','നൈറ്റ് ഓൾ','Night owl','രാത്രി 10–4 മണിക്ക് 3 യാത്രകൾ','3 trips between 10 pm and 4 am',cnt(t=>hr(t)>=22||hr(t)<4),3),
+   B('fav5','⭐','ഇഷ്ടസ്ഥലങ്ങൾ','Collector','5 ഇഷ്ട സ്ഥലങ്ങൾ സേവ് ചെയ്തു','Saved 5 favourite places',getFavs().length,5),
+   B('fam','👨‍👩‍👧','ഫാമിലി','Family','ഫാമിലി ഗ്രൂപ്പിൽ ചേർന്നു','Joined a family group',GRP.code?1:0,1)
+  ];
+}
+function badgeCheck(){
+  const bl=badgeList();let seen=[];try{seen=JSON.parse(LS.get('badges')||'[]')}catch(e){}
+  const nw=bl.filter(b=>b.ok&&!seen.includes(b.id));
+  if(!nw.length)return;
+  LS.set('badges',JSON.stringify(bl.filter(b=>b.ok).map(b=>b.id)));
+  if(!seen.length&&nw.length>3)return; /* first run on an existing history: no flood */
+  const b=nw[0],m=X(['പുതിയ ബാഡ്ജ്: '+b.t[0],'New badge: '+b.t[1],'وسام جديد: '+b.t[1]]);
+  sayInfo(b.ic+' '+m,b.ic,8000);try{speak(m)}catch(e){}
+}
+function showBadges(){
+  const bl=badgeList(),pn=$('livePanel'),k=XI[spokenLang()]||0,kk=k===0?0:1;
+  LS.set('badges',JSON.stringify(bl.filter(b=>b.ok).map(b=>b.id)));
+  pn.innerHTML=`<h3>🏆 ${X(['ബാഡ്ജുകൾ','Badges','الأوسمة'])} ${bl.filter(b=>b.ok).length}/${bl.length}</h3>`+
+   bl.map(b=>`<div class="lr" style="${b.ok?'':'opacity:.5'}"><span style="font-size:28px;${b.ok?'':'filter:grayscale(1)'}">${b.ic}</span><b>${b.t[kk]}<small>${b.d[kk]} · ${b.ok?'✅':b.v+' / '+b.goal}</small></b></div>`).join('')+
+   `<div class="lr"><b></b><button class="lb" id="bgX">✕</button></div>`;
+  pn.style.display='block';$('bgX').onclick=()=>{pn.style.display='none'};
+}
+/* ---- trip replay video (canvas + MediaRecorder) ---- */
+async function tripVideo(i){
+  let a=[];try{a=JSON.parse(LS.get('trips')||'[]')}catch(e){}
+  const t=a[i];if(!t||!t.pts||t.pts.length<2)return;
+  if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){sayInfo(X(['ഈ ബ്രൗസറിൽ വീഡിയോ ഉണ്ടാക്കാൻ കഴിയില്ല (Chrome ഉപയോഗിക്കൂ)','Video is not supported in this browser (use Chrome)','غير مدعوم']),'⚠️',5000);return}
+  const W=720,H=1280,cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');
+  const pts=t.pts,k=Math.cos(pts[0][0]*Math.PI/180),xs=pts.map(p=>p[1]*k),ys=pts.map(p=>-p[0]);
+  const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+  const bw=600,bh=640,sc=Math.min(bw/Math.max(1e-9,x1-x0),bh/Math.max(1e-9,y1-y0));
+  const ox=(W-(x1-x0)*sc)/2,oy=230+(bh-(y1-y0)*sc)/2,P=pts.map((p,j)=>[ox+(xs[j]-x0)*sc,oy+(ys[j]-y0)*sc]);
+  let ov=document.getElementById('tvid');if(ov)ov.remove();
+  ov=document.createElement('div');ov.id='tvid';ov.style.cssText='position:fixed;inset:0;z-index:3500;background:rgba(0,0,0,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#fff';
+  cv.style.cssText='height:72vh;max-width:92vw;border-radius:14px;box-shadow:0 4px 30px rgba(0,0,0,.6)';
+  const msg=document.createElement('div');msg.textContent='🎬 '+X(['വീഡിയോ ഉണ്ടാക്കുന്നു…','Recording…','جارٍ التسجيل…']);msg.style.fontSize='15px';
+  const bar=document.createElement('div');bar.style.cssText='display:flex;gap:10px';
+  ov.append(cv,msg,bar);document.body.appendChild(ov);
+  const mt=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm'].find(m=>{try{return MediaRecorder.isTypeSupported(m)}catch(e){return false}})||'';
+  const rec=new MediaRecorder(cv.captureStream(30),mt?{mimeType:mt,videoBitsPerSecond:3500000}:{}),ch=[];
+  rec.ondataavailable=e=>{if(e.data&&e.data.size)ch.push(e.data)};
+  const ext=(mt||'video/webm').includes('mp4')?'mp4':'webm';
+  const btn=(txt,fn)=>{const b=document.createElement('button');b.textContent=txt;b.style.cssText='padding:11px 18px;border-radius:22px;background:#fff;color:#111;font-size:15px;font-weight:600';b.onclick=fn;bar.appendChild(b)};
+  rec.onstop=()=>{
+    const blob=new Blob(ch,{type:mt||'video/webm'}),file=new File([blob],'trip.'+ext,{type:blob.type});
+    msg.textContent='✅ '+X(['തയ്യാർ','Ready','جاهز']);
+    btn('📤 '+X(['ഷെയർ','Share','شارك']),async()=>{try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'My trip'});return}}catch(e){}
+      const u=URL.createObjectURL(blob),a2=document.createElement('a');a2.href=u;a2.download='trip.'+ext;document.body.appendChild(a2);a2.click();a2.remove()});
+    btn('⬇️ '+X(['ഡൗൺലോഡ്','Download','تنزيل']),()=>{const u=URL.createObjectURL(blob),a2=document.createElement('a');a2.href=u;a2.download='trip.'+ext;document.body.appendChild(a2);a2.click();a2.remove()});
+    btn('✕',()=>ov.remove());
+  };
+  const AN=9000,HOLD=2200,n=P.length;
+  const ease=x=>x<.5?2*x*x:1-Math.pow(-2*x+2,2)/2;
+  const drawCar=(x,y,ang)=>{
+    g.save();g.translate(x,y);g.rotate(ang);g.shadowColor='rgba(0,0,0,.5)';g.shadowBlur=14;
+    const gr=g.createLinearGradient(-16,0,16,0);gr.addColorStop(0,'#0b57d0');gr.addColorStop(.5,'#5a9bff');gr.addColorStop(1,'#0b57d0');
+    g.fillStyle='#111';[[-20,-18],[14,-18],[-20,14],[14,14]].forEach(w=>{g.beginPath();g.roundRect?g.roundRect(w[0],w[1],7,16,3):g.rect(w[0],w[1],7,16);g.fill()});
+    g.fillStyle=gr;g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.roundRect?g.roundRect(-16,-34,32,68,12):g.rect(-16,-34,32,68);g.fill();g.stroke();g.shadowBlur=0;
+    g.fillStyle='rgba(20,30,50,.85)';g.fillRect(-11,-20,22,10);g.fillRect(-11,18,22,8);
+    g.fillStyle='#fff';g.font='bold 10px sans-serif';g.textAlign='center';g.textBaseline='middle';g.save();g.rotate(-Math.PI/2);g.fillText('SHABEE',0,0);g.restore();
+    g.restore();
+  };
+  const frame=ts=>{
+    const el=ts,p=Math.min(1,el/AN),e=ease(p);
+    const bgc=g.createLinearGradient(0,0,W,H);bgc.addColorStop(0,'#0b1b3a');bgc.addColorStop(1,'#1a73e8');g.fillStyle=bgc;g.fillRect(0,0,W,H);
+    g.strokeStyle='rgba(255,255,255,.06)';g.lineWidth=2;for(let q=0;q<W;q+=60){g.beginPath();g.moveTo(q,0);g.lineTo(q,H);g.stroke()}for(let q=0;q<H;q+=60){g.beginPath();g.moveTo(0,q);g.lineTo(W,q);g.stroke()}
+    g.fillStyle='#fff';g.textAlign='center';g.textBaseline='alphabetic';g.font='bold 40px sans-serif';g.fillText('Map with Shabee',W/2,100);
+    g.font='28px sans-serif';g.fillStyle='rgba(255,255,255,.75)';g.fillText((t.to||'').slice(0,30),W/2,150);
+    g.lineCap='round';g.lineJoin='round';
+    g.strokeStyle='rgba(255,255,255,.18)';g.lineWidth=10;g.beginPath();P.forEach((q,j)=>j?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.stroke();
+    const fi=e*(n-1),ii=Math.floor(fi),fr=fi-ii;
+    g.strokeStyle='rgba(120,190,255,.45)';g.lineWidth=22;g.beginPath();g.moveTo(P[0][0],P[0][1]);for(let j=1;j<=ii;j++)g.lineTo(P[j][0],P[j][1]);
+    const nx=ii<n-1?[P[ii][0]+(P[ii+1][0]-P[ii][0])*fr,P[ii][1]+(P[ii+1][1]-P[ii][1])*fr]:P[n-1];g.lineTo(nx[0],nx[1]);g.stroke();
+    g.strokeStyle='#fff';g.lineWidth=7;g.stroke();
+    g.fillStyle='#34a853';g.beginPath();g.arc(P[0][0],P[0][1],14,0,7);g.fill();
+    g.fillStyle='#ea4335';g.beginPath();g.arc(P[n-1][0],P[n-1][1],14,0,7);g.fill();
+    const a0=P[Math.max(0,ii-1)],a1=ii<n-1?P[ii+1]:P[n-1];let ang=Math.atan2(a1[0]-a0[0],-(a1[1]-a0[1]));if(!isFinite(ang))ang=0;
+    drawCar(nx[0],nx[1],ang);
+    g.fillStyle='#fff';g.textAlign='center';g.font='bold 120px sans-serif';g.fillText((t.km*e).toFixed(1)+' km',W/2,1010);
+    g.font='36px sans-serif';g.fillStyle='rgba(255,255,255,.85)';g.fillText(Math.floor(t.min*e/60)+'h '+Math.round(t.min*e%60)+'m'+(el>AN&&t.sc?'   ·   ⭐ '+t.sc:''),W/2,1075);
+    g.font='26px sans-serif';g.fillStyle='rgba(255,255,255,.6)';g.fillText(new Date(t.t).toLocaleDateString([],{day:'2-digit',month:'short',year:'numeric'})+'  ·  shabeer-pk.github.io/Map-with-shabee',W/2,1200);
+  };
+  rec.start();const st=performance.now();
+  await new Promise(res=>{const loop=()=>{const el=performance.now()-st;frame(el);if(el<AN+HOLD)requestAnimationFrame(loop);else res()};requestAnimationFrame(loop)});
+  rec.stop();
+}
+/* guide additions */
+GUIDE[1].i.push(['🌧️','മഴ / പൊടി / കാറ്റ് മുന്നറിയിപ്പ്','Weather watch','യാത്രയിൽ ഓരോ 10 മിനിറ്റിലും വഴിയിലെ കാലാവസ്ഥ നോക്കി മഴ, പൊടിക്കാറ്റ്/മൂടൽ, ശക്തമായ കാറ്റ്, കടുത്ത ചൂട് എന്നിവ ഏകദേശം എത്ര km മുന്നിൽ എന്ന് പറയും.','Every 10 minutes it checks the weather along your route and warns, with distance, about rain, dust/fog, strong wind and extreme heat.']);
+GUIDE[1].i.push(['🔀','സ്റ്റോപ്പുകൾ ഓട്ടോ ക്രമീകരിക്കൽ','Stop optimizer','സ്റ്റോപ്പ് പാനലിൽ 2+ സ്റ്റോപ്പുകൾ ഉള്ളപ്പോൾ "🔀 ക്രമീകരിക്കൂ" അമർത്തിയാൽ ഏറ്റവും ചെറിയ ക്രമത്തിൽ മാറ്റും (12 സ്റ്റോപ്പ് വരെ). ഡെലിവറി/ഒന്നിലധികം സ്ഥലങ്ങൾക്ക് ഉപകാരം.','With 2+ stops, tap "🔀 Optimize" in the stops panel to re-order them for the shortest trip (up to 12 stops). Handy for deliveries and errands.']);
+GUIDE[6].i.push(['🎬','യാത്രാ റീപ്ലേ വീഡിയോ','Trip replay video','"യാത്രകൾ" ലിസ്റ്റിൽ 🎬 അമർത്തിയാൽ SHABEE കാർ വഴിയിലൂടെ ഓടുന്ന ചെറിയ വീഡിയോ ഉണ്ടാകും; ഷെയർ / ഡൗൺലോഡ് ചെയ്യാം. (Chrome വേണം.)','Tap 🎬 in the Trips list to create a short video of the SHABEE car driving your route; share or download it. (Needs Chrome.)']);
+GUIDE[6].i.push(['🏆','ബാഡ്ജുകൾ','Badges','"ബാഡ്ജുകൾ" ചിപ്പ്: യാത്രകൾ, ദൂരം, സുരക്ഷിത ഡ്രൈവിംഗ്, പുലർകാല/രാത്രി യാത്രകൾ തുടങ്ങിയവയ്ക്ക് ബാഡ്ജുകൾ. പുതിയത് കിട്ടിയാൽ യാത്ര കഴിഞ്ഞ് പറയും.','The "Badges" chip: badges for trips, distance, safe driving, early/night trips and more. You hear about a new badge after a trip.']);
+GUIDE[1].i.forEach(x=>{if(x[1]==='ഒന്നിലധികം സ്റ്റോപ്പുകൾ'){x[3]=x[3].replace('8 വരെ','12 വരെ');x[4]=x[4].replace('up to 8','up to 12')}});
 
 /* ====================== search box & suggestions ====================== */
 let sgT=null,sgSeq=0;
