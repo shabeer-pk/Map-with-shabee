@@ -3,86 +3,140 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>വഴി സഹായി · Voice Route</title>
+<meta name="theme-color" content="#1a73e8">
+<title>Map with Shabee</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
-:root{--bg:#fff;--fg:#14213d;--mut:#667085;--line:#e4e7ec;--pri:#1a73e8;--card:#fff;--shadow:0 4px 18px rgba(0,0,0,.18)}
-@media (prefers-color-scheme:dark){:root{--bg:#161b22;--fg:#e6edf3;--mut:#9aa4b2;--line:#2d333b;--card:#1c232c;--shadow:0 4px 18px rgba(0,0,0,.6)}}
-*{box-sizing:border-box}
-html,body{margin:0;height:100%;font-family:system-ui,-apple-system,"Noto Sans Malayalam","Noto Sans Arabic",sans-serif;color:var(--fg);background:var(--bg)}
-#map{position:absolute;inset:0;direction:ltr}
-.top{position:absolute;z-index:1000;top:max(8px,env(safe-area-inset-top));left:8px;right:8px;max-width:560px;margin:auto;background:var(--card);border-radius:16px;box-shadow:var(--shadow);padding:10px}
-.row{display:flex;gap:8px;margin-bottom:8px}
-.row:last-of-type{margin-bottom:0}
-input,select{flex:1;min-width:0;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--fg)}
-button{font:inherit;border:0;border-radius:12px;padding:10px 14px;background:var(--pri);color:#fff;font-weight:600;cursor:pointer}
-button.ghost{background:transparent;color:var(--fg);border:1px solid var(--line)}
-button.mic{width:46px;padding:0;font-size:20px;background:var(--bg);border:1px solid var(--line);color:var(--fg)}
-button.mic.on{background:#e53935;color:#fff;border-color:#e53935;animation:pulse 1s infinite}
-@keyframes pulse{50%{opacity:.6}}
-#status{font-size:14px;color:var(--mut);min-height:20px;margin-top:6px}
-#cands{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
-#cands button{background:var(--bg);color:var(--fg);border:1px solid var(--line);font-weight:500;font-size:13px;padding:6px 10px}
-.sheet{position:absolute;z-index:1000;left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));max-width:560px;margin:auto;background:var(--card);border-radius:18px;box-shadow:var(--shadow);padding:12px;display:none;max-height:42vh;overflow:auto}
-.rc{display:flex;align-items:center;gap:10px;padding:10px;border:2px solid var(--line);border-radius:14px;margin-bottom:8px;cursor:pointer}
-.rc.sel{background:rgba(26,115,232,.1)}
-.rc .n{width:30px;height:30px;border-radius:50%;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;flex:none}
-.rc .t{flex:1;min-width:0}
-.rc .t b{display:block;font-size:15px}
-.rc .t small{color:var(--mut)}
-.rc em{font-style:normal;font-size:12px;background:var(--line);padding:2px 8px;border-radius:99px}
-.actions{display:flex;gap:8px}
-.actions button{flex:1}
-#nav{display:none}
-#navInstr{font-size:22px;font-weight:700;display:flex;gap:12px;align-items:center}
-#navInstr i{font-style:normal;font-size:38px;line-height:1}
-#navMeta{color:var(--mut);margin:6px 0 10px}
-.fab{position:absolute;z-index:1001;right:14px;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 0px);width:68px;height:68px;border-radius:50%;font-size:30px;padding:0;box-shadow:var(--shadow)}
-.fab.up{bottom:calc(42vh + 22px)}
-.fab.on{background:#e53935;animation:pulse 1s infinite}
-.me{width:18px;height:18px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 4px rgba(26,115,232,.3)}
-.dest{font-size:30px;line-height:30px;margin-top:-26px}
-.lbl{background:#111;color:#fff;border:0;font-weight:700;padding:1px 6px}
+:root{--bg:#fff;--fg:#202124;--mut:#5f6368;--line:#e8eaed;--card:#fff;--pri:#1a73e8;--grn:#188038;--shadow:0 2px 10px rgba(60,64,67,.35)}
+@media (prefers-color-scheme:dark){:root{--bg:#202124;--fg:#e8eaed;--mut:#9aa0a6;--line:#3c4043;--card:#303134;--pri:#8ab4f8;--grn:#81c995;--shadow:0 2px 12px rgba(0,0,0,.7)}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,-apple-system,"Noto Sans Malayalam","Noto Sans Arabic",Roboto,sans-serif;color:var(--fg);background:var(--bg)}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
+#map{position:absolute;inset:0;direction:ltr;background:#e5e3df}
+.leaflet-control-attribution{font-size:9px!important;opacity:.8}
+/* search */
+#top{position:absolute;z-index:1100;top:max(10px,env(safe-area-inset-top));left:10px;right:10px;max-width:640px;margin:0 auto}
+#bar{display:flex;align-items:center;gap:2px;background:var(--card);border-radius:28px;box-shadow:var(--shadow);padding:3px 6px 3px 16px}
+#bar input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--fg);font:inherit;font-size:16px;padding:11px 4px}
+#bar .ib{font-size:20px;width:40px;height:40px;border-radius:50%}
+#bar .ib.on,.fab.on{background:#d93025;color:#fff;animation:pulse 1s infinite}
+#lang{border:1px solid var(--line);background:transparent;color:var(--fg);border-radius:14px;font-size:13px;padding:4px 2px;margin-left:2px}
+@keyframes pulse{50%{opacity:.55}}
+#suggest{display:none;background:var(--card);border-radius:18px;margin-top:6px;box-shadow:var(--shadow);overflow:hidden}
+.sg{display:flex;gap:12px;align-items:center;padding:11px 16px;border-top:1px solid var(--line);cursor:pointer}
+.sg:first-child{border-top:0}
+.sg i{font-style:normal;font-size:18px}
+.sg b{display:block;font-size:15px;font-weight:500}
+.sg small{color:var(--mut);font-size:12.5px}
+#chips{display:flex;gap:8px;overflow-x:auto;margin-top:8px;padding:2px 2px 6px;scrollbar-width:none}
+#chips::-webkit-scrollbar{display:none}
+.chip{flex:none;background:var(--card);border-radius:18px;padding:8px 13px;box-shadow:var(--shadow);font-size:14px;white-space:nowrap}
+/* floating buttons */
+#fabs{position:absolute;z-index:1100;right:12px;bottom:calc(var(--sh,0px) + 14px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;align-items:center}
+.fab{width:46px;height:46px;border-radius:50%;background:var(--card);box-shadow:var(--shadow);font-size:21px;display:flex;align-items:center;justify-content:center}
+.fab.big{width:62px;height:62px;font-size:28px;background:var(--pri);color:#fff}
+@media (prefers-color-scheme:dark){.fab.big{color:#202124}}
+/* status card */
+#say{display:none;position:absolute;z-index:1100;left:12px;right:84px;max-width:560px;bottom:calc(var(--sh,0px) + 16px + env(safe-area-inset-bottom));background:var(--card);box-shadow:var(--shadow);border-radius:16px;padding:11px 14px;font-size:14.5px;line-height:1.4;gap:10px;align-items:flex-start}
+#say.show{display:flex}
+#say i{font-style:normal;font-size:20px}
+/* bottom sheet */
+#sheet{display:none;position:absolute;z-index:1100;left:0;right:0;bottom:0;max-width:640px;margin:0 auto;background:var(--card);border-radius:22px 22px 0 0;box-shadow:0 -2px 14px rgba(0,0,0,.3);padding:6px 14px calc(14px + env(safe-area-inset-bottom));max-height:58vh;overflow:auto}
+.grab{width:38px;height:4px;border-radius:2px;background:var(--line);margin:4px auto 10px}
+.dh{display:flex;gap:10px;align-items:flex-start;margin-bottom:8px}
+.dh div{flex:1;min-width:0}
+.dh b{font-size:19px;font-weight:500;display:block}
+.dh small{color:var(--mut)}
+.dh button{width:34px;height:34px;border-radius:50%;background:var(--line);font-size:15px}
+#alts{display:flex;gap:6px;overflow-x:auto;margin-bottom:8px;scrollbar-width:none}
+#alts button{flex:none;border:1px solid var(--line);border-radius:14px;padding:4px 10px;font-size:12.5px;color:var(--mut)}
+.rc{display:flex;align-items:center;gap:12px;padding:11px 12px;border:2px solid transparent;border-radius:14px;margin-bottom:6px;cursor:pointer}
+.rc.sel{background:rgba(26,115,232,.1);border-color:var(--pri)}
+.rc .tm{min-width:74px;font-size:21px;font-weight:600}
+.rc .tm small{font-size:13px;font-weight:400;color:var(--mut)}
+.rc .t{flex:1;min-width:0;font-size:14px}
+.rc .t span{color:var(--mut);display:block;font-size:12.5px}
+.rc em{font-style:normal;font-size:12px;color:var(--grn);font-weight:600}
+.actions{display:flex;gap:8px;margin-top:8px}
+.pri{flex:1;background:var(--pri);color:#fff;border-radius:24px;padding:13px;font-weight:600;font-size:16px}
+@media (prefers-color-scheme:dark){.pri{color:#202124}}
+.ghost{border:1px solid var(--line);border-radius:24px;padding:13px 16px}
+.pl{display:flex;gap:12px;align-items:center;padding:11px 4px;border-top:1px solid var(--line);cursor:pointer}
+.pl i{font-style:normal;font-size:24px}
+.pl div{flex:1;min-width:0}
+.pl b{font-weight:500;display:block}
+.pl small{color:var(--mut)}
+/* navigation */
+#navBanner{display:none;position:absolute;z-index:1100;top:max(10px,env(safe-area-inset-top));left:10px;right:10px;max-width:640px;margin:0 auto;background:#0b6b3a;color:#fff;border-radius:18px;padding:12px 16px;box-shadow:var(--shadow);gap:14px;align-items:center}
+#nbIcon{font-size:44px;line-height:1;width:54px;text-align:center}
+#nbDist{font-size:28px;font-weight:600;line-height:1.1}
+#nbText{font-size:16px;opacity:.95}
+#nbThen{font-size:13px;opacity:.8;margin-top:2px}
+#navBar{display:none;position:absolute;z-index:1100;left:0;right:0;bottom:0;max-width:640px;margin:0 auto;background:var(--card);border-radius:22px 22px 0 0;box-shadow:0 -2px 14px rgba(0,0,0,.3);padding:12px 16px calc(12px + env(safe-area-inset-bottom));align-items:center;gap:12px}
+#navBar .c{flex:1}
+#navBar b{font-size:22px;color:var(--grn);display:block;line-height:1.1}
+#navBar small{color:var(--mut);font-size:13px}
+#navBar .round{width:46px;height:46px;border-radius:50%;background:var(--line);font-size:20px}
+#navBar .exit{background:#d93025;color:#fff}
+/* markers */
+.meDot{position:absolute;left:13px;top:13px;width:18px;height:18px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.5)}
+.mePulse{position:absolute;inset:0;border-radius:50%;background:rgba(26,115,232,.2)}
+.meArrow{position:absolute;inset:0;display:none}
+.meArrow::before{content:'';position:absolute;left:50%;top:-3px;margin-left:-7px;border:7px solid transparent;border-top:0;border-bottom:13px solid #1a73e8}
+.pin{font-size:32px;line-height:32px;margin-top:-30px;text-shadow:0 2px 3px rgba(0,0,0,.4)}
+.pinS{font-size:24px;line-height:24px;margin-top:-22px;text-shadow:0 1px 3px rgba(0,0,0,.5)}
+.etaL{background:#fff!important;color:#202124!important;border:0!important;border-radius:10px!important;box-shadow:0 1px 5px rgba(0,0,0,.45)!important;font-weight:600;font-size:12px!important;padding:2px 8px!important}
+.etaL.s{background:#1a73e8!important;color:#fff!important}
+.etaL::before{display:none!important}
 </style>
 </head>
 <body>
 <div id="map"></div>
 
-<div class="top">
-  <div class="row"><input id="from" data-ph="from" autocomplete="off"><button class="mic" id="micFrom" title="mic">🎤</button></div>
-  <div class="row"><input id="to" data-ph="to" autocomplete="off"><button class="mic" id="micTo" title="mic">🎤</button></div>
-  <div class="row"><select id="lang"><option value="ml">മലയാളം</option><option value="en">English</option><option value="ar">العربية</option></select><button id="go" data-i18n="go"></button></div>
-  <div id="status"></div>
-  <div id="cands"></div>
+<div id="top">
+  <div id="bar">
+    <input id="q" autocomplete="off" enterkeyhint="search">
+    <button class="ib" id="clr" style="display:none" aria-label="clear">✕</button>
+    <button class="ib" id="micBar" aria-label="voice">🎤</button>
+    <select id="lang"><option value="ml">മല</option><option value="en">EN</option><option value="ar">عر</option></select>
+  </div>
+  <div id="suggest"></div>
+  <div id="chips"></div>
 </div>
 
-<div class="sheet" id="routes">
-  <div id="routeList"></div>
-  <div class="actions"><button id="btnStart" data-i18n="start"></button><button class="ghost" id="btnDemo" data-i18n="demo"></button></div>
+<div id="navBanner"><div id="nbIcon">⬆</div><div><div id="nbDist"></div><div id="nbText"></div><div id="nbThen"></div></div></div>
+
+<div id="say"><i id="sayIc">🎤</i><span id="sayTx"></span></div>
+
+<div id="fabs">
+  <button class="fab" id="btnLayer" aria-label="layers">🛰️</button>
+  <button class="fab" id="btnLoc" aria-label="my location">◎</button>
+  <button class="fab big" id="btnMic" aria-label="voice">🎤</button>
 </div>
 
-<div class="sheet" id="nav">
-  <div id="navInstr"><i id="navIcon">⬆</i><span id="navText"></span></div>
-  <div id="navMeta"></div>
-  <div class="actions"><button class="ghost" id="btnRepeat" data-i18n="repeat"></button><button id="btnStop" style="background:#e53935" data-i18n="stop"></button></div>
-</div>
+<div id="sheet"></div>
 
-<button class="fab" id="fab" title="mic">🎤</button>
+<div id="navBar">
+  <div class="c"><b id="nbRem"></b><small id="nbSub"></small></div>
+  <button class="round" id="nbMute" aria-label="mute">🔊</button>
+  <button class="round" id="nbMic" aria-label="voice">🎤</button>
+  <button class="round exit" id="nbExit" aria-label="exit">✕</button>
+</div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 'use strict';
-/* ============ helpers ============ */
+/* ====================== basics ====================== */
 const $=id=>document.getElementById(id);
 const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 const REC={ml:'ml-IN',en:'en-IN',ar:'ar-SA'};
-const TTSL={ml:'ml',en:'en',ar:'ar'};
-let lang=LS.get('lang')||'ml';
+let lang=LS.get('lang');if(!['ml','en','ar'].includes(lang))lang='ml';
 
-/* ============ language tables ============ */
+/* ====================== language tables ====================== */
 const T={
 ml:{
- ui:{from:'എവിടെ നിന്ന്',to:'എവിടേക്ക്',myloc:'എൻ്റെ ലൊക്കേഷൻ',go:'വഴി കാണിക്കൂ',start:'യാത്ര തുടങ്ങുക',stop:'നിർത്തുക',demo:'ഡെമോ (ടെസ്റ്റ്)',repeat:'ആവർത്തിക്കുക',fast:'ഏറ്റവും വേഗം',short:'ദൂരം കുറവ്',hint:'🎤 അമർത്തി പറയൂ',listening:'കേൾക്കുന്നു… പറയൂ',searching:'തിരയുന്നു…',routing:'റൂട്ട് നോക്കുന്നു…',heard:'കേട്ടത്',noSR:'ഈ ബ്രൗസറിൽ വോയിസ് ഇൻപുട്ട് ഇല്ല. Chrome ഉപയോഗിക്കൂ, അല്ലെങ്കിൽ ടൈപ്പ് ചെയ്യൂ.',micDenied:'മൈക്ക് അനുമതി കിട്ടിയില്ല (HTTPS വേണം).',noMl:'ഈ ഫോണിൽ മലയാളം voice ഇല്ല; മറുപടി ഇംഗ്ലീഷിൽ പറയും.',left:'ശേഷിക്കുന്നത്'},
+ ui:{ph:'ഇവിടെ തിരയൂ',start:'തുടങ്ങുക',demo:'ഡെമോ',fast:'ഏറ്റവും വേഗം',short:'ദൂരം കുറവ്',min:'മിനിറ്റ്',hr:'മണിക്കൂർ',km:'കി.മീ',m:'മീ',then:'പിന്നെ',heard:'കേട്ടത്',listening:'കേൾക്കുന്നു… പറയൂ',searching:'തിരയുന്നു…',routing:'റൂട്ട് നോക്കുന്നു…',hint:'🎤 അമർത്തി സ്ഥലം പറയൂ',noSR:'ഈ ബ്രൗസറിൽ വോയിസ് ഇല്ല. Chrome ഉപയോഗിക്കൂ, അല്ലെങ്കിൽ ടൈപ്പ് ചെയ്യൂ.',micDenied:'മൈക്ക് അനുമതി കിട്ടിയില്ല.',noMl:'ഈ ഫോണിൽ മലയാളം voice ഇല്ല; മറുപടി ഇംഗ്ലീഷിൽ പറയും.',other:'മറ്റു ഫലങ്ങൾ',near:'അടുത്തുള്ളവ',noNear:'അടുത്ത് ഒന്നും കണ്ടില്ല.',via:'വഴി',
+  cats:{fuel:'പെട്രോൾ',food:'ഭക്ഷണം',hospital:'ആശുപത്രി',pharmacy:'ഫാർമസി',mall:'മാൾ',mosque:'മസ്ജിദ്',atm:'എടിഎം',hotel:'ഹോട്ടൽ',market:'സൂപ്പർമാർക്കറ്റ്',airport:'എയർപോർട്ട്'}},
  p:{
   ord:['ഒന്നാമത്തെ','രണ്ടാമത്തെ','മൂന്നാമത്തെ'],
   d:m=>m<1000?`${Math.max(10,Math.round(m/10)*10)} മീറ്റർ`:`${m<10000?(m/1000).toFixed(1):Math.round(m/1000)} കിലോമീറ്റർ`,
@@ -95,15 +149,17 @@ ml:{
   via:n=>n.join(', '),
   inD:(d,a)=>`${d} കഴിഞ്ഞ്, ${a}`,now:a=>`ഇപ്പോൾ ${a}`,
   offroute:'വഴി തെറ്റി. പുതിയ റൂട്ട് നോക്കുന്നു.',arrived:'ലക്ഷ്യസ്ഥാനത്ത് എത്തി.',
-  found:n=>`${n} കണ്ടെത്തി. റൂട്ട് നോക്കുന്നു.`,notFound:'ആ സ്ഥലം കണ്ടെത്താൻ കഴിഞ്ഞില്ല. ഒന്നുകൂടി പറയൂ.',
+  found:n=>`${n} കണ്ടെത്തി.`,nearest:(n,d)=>`അടുത്തുള്ളത്: ${n}, ${d} അകലെ.`,
+  notFound:'ആ സ്ഥലം കണ്ടെത്താൻ കഴിഞ്ഞില്ല.',sayEnglish:'ഇംഗ്ലീഷിൽ പേര് ഒന്നുകൂടി പറഞ്ഞു നോക്കൂ.',
   whereTo:'എവിടേക്കാണ് പോകേണ്ടത്?',noGps:'നിങ്ങളുടെ ലൊക്കേഷൻ കിട്ടുന്നില്ല. ലൊക്കേഷൻ ഓൺ ചെയ്യൂ.',
-  noRoute:'ഈ സ്ഥലത്തേക്ക് റൂട്ട് കണ്ടെത്താൻ കഴിഞ്ഞില്ല.',started:'യാത്ര തുടങ്ങാം.',stopped:'നാവിഗേഷൻ നിർത്തി.',
+  noRoute:'ഈ സ്ഥലത്തേക്ക് റൂട്ട് കണ്ടെത്താൻ കഴിഞ്ഞില്ല.',noNear:'അടുത്ത് ഒന്നും കണ്ടെത്തിയില്ല.',started:'യാത്ര തുടങ്ങാം.',stopped:'നാവിഗേഷൻ നിർത്തി.',
   dir:{turn:{left:'ഇടത്തോട്ട് തിരിയുക',right:'വലത്തോട്ട് തിരിയുക','slight left':'ചെറുതായി ഇടത്തോട്ട് തിരിയുക','slight right':'ചെറുതായി വലത്തോട്ട് തിരിയുക','sharp left':'കൂർത്ത വളവിൽ ഇടത്തോട്ട് തിരിയുക','sharp right':'കൂർത്ത വളവിൽ വലത്തോട്ട് തിരിയുക',straight:'നേരെ പോകുക',uturn:'യു-ടേൺ എടുക്കുക'},
    keep:{left:'ഇടതുവശം ചേർന്ന് പോകുക',right:'വലതുവശം ചേർന്ന് പോകുക',straight:'നേരെ പോകുക'},
    round:e=>`റൗണ്ട്എബൗട്ടിൽ ${e}-ാമത്തെ എക്സിറ്റ് എടുക്കുക`,arrive:'ലക്ഷ്യസ്ഥാനത്ത് എത്തി',depart:'യാത്ര തുടങ്ങുക',onto:n=>`, ${n}`}}
 },
 en:{
- ui:{from:'From',to:'Where to?',myloc:'My location',go:'Show routes',start:'Start trip',stop:'Stop',demo:'Demo (test)',repeat:'Repeat',fast:'Fastest',short:'Shortest',hint:'🎤 Tap and speak',listening:'Listening… speak now',searching:'Searching…',routing:'Finding routes…',heard:'Heard',noSR:'Voice input is not supported in this browser. Use Chrome, or type.',micDenied:'Microphone permission denied (HTTPS required).',noMl:'',left:'Remaining'},
+ ui:{ph:'Search here',start:'Start',demo:'Demo',fast:'Fastest',short:'Shortest',min:'min',hr:'hr',km:'km',m:'m',then:'Then',heard:'Heard',listening:'Listening… speak now',searching:'Searching…',routing:'Finding routes…',hint:'🎤 Tap and say a place',noSR:'Voice input is not supported here. Use Chrome, or type.',micDenied:'Microphone permission denied.',noMl:'',other:'Other results',near:'Nearby',noNear:'Nothing found nearby.',via:'via',
+  cats:{fuel:'Petrol',food:'Food',hospital:'Hospital',pharmacy:'Pharmacy',mall:'Mall',mosque:'Mosque',atm:'ATM',hotel:'Hotel',market:'Supermarket',airport:'Airport'}},
  p:{
   ord:['first','second','third'],
   d:m=>m<1000?`${Math.max(10,Math.round(m/10)*10)} meters`:`${m<10000?(m/1000).toFixed(1):Math.round(m/1000)} kilometers`,
@@ -116,15 +172,17 @@ en:{
   via:n=>n.join(' and '),
   inD:(d,a)=>`In ${d}, ${a}`,now:a=>`Now, ${a}`,
   offroute:'You are off route. Finding a new route.',arrived:'You have arrived.',
-  found:n=>`Found ${n}. Finding routes.`,notFound:'I could not find that place. Please say it again.',
+  found:n=>`Found ${n}.`,nearest:(n,d)=>`The nearest is ${n}, ${d} away.`,
+  notFound:'I could not find that place.',sayEnglish:'Please say the name again.',
   whereTo:'Where do you want to go?',noGps:'I cannot get your location. Please turn on location.',
-  noRoute:'I could not find a route to that place.',started:"Let's go.",stopped:'Navigation stopped.',
+  noRoute:'I could not find a route to that place.',noNear:'I found nothing nearby.',started:"Let's go.",stopped:'Navigation stopped.',
   dir:{turn:{left:'turn left',right:'turn right','slight left':'bear left','slight right':'bear right','sharp left':'turn sharp left','sharp right':'turn sharp right',straight:'continue straight',uturn:'make a U-turn'},
    keep:{left:'keep left',right:'keep right',straight:'continue straight'},
    round:e=>`at the roundabout take exit ${e}`,arrive:'you have arrived',depart:'head out',onto:n=>` onto ${n}`}}
 },
 ar:{
- ui:{from:'من',to:'إلى أين؟',myloc:'موقعي',go:'أظهر الطرق',start:'ابدأ الرحلة',stop:'إيقاف',demo:'تجربة',repeat:'كرر',fast:'الأسرع',short:'الأقصر',hint:'🎤 اضغط وتحدث',listening:'أستمع… تحدث الآن',searching:'جارٍ البحث…',routing:'جارٍ حساب الطرق…',heard:'سمعت',noSR:'الإدخال الصوتي غير مدعوم في هذا المتصفح. استخدم Chrome أو اكتب.',micDenied:'تم رفض إذن الميكروفون (يلزم HTTPS).',noMl:'',left:'المتبقي'},
+ ui:{ph:'ابحث هنا',start:'ابدأ',demo:'تجربة',fast:'الأسرع',short:'الأقصر',min:'د',hr:'س',km:'كم',m:'م',then:'ثم',heard:'سمعت',listening:'أستمع… تحدث الآن',searching:'جارٍ البحث…',routing:'جارٍ حساب الطرق…',hint:'🎤 اضغط وقل اسم المكان',noSR:'الإدخال الصوتي غير مدعوم. استخدم Chrome أو اكتب.',micDenied:'تم رفض إذن الميكروفون.',noMl:'',other:'نتائج أخرى',near:'القريبة',noNear:'لا شيء قريب.',via:'عبر',
+  cats:{fuel:'بنزين',food:'طعام',hospital:'مستشفى',pharmacy:'صيدلية',mall:'مول',mosque:'مسجد',atm:'صراف',hotel:'فندق',market:'سوبرماركت',airport:'مطار'}},
  p:{
   ord:['الأول','الثاني','الثالث'],
   d:m=>m<1000?`${Math.max(10,Math.round(m/10)*10)} متر`:`${m<10000?(m/1000).toFixed(1):Math.round(m/1000)} كيلومتر`,
@@ -137,58 +195,61 @@ ar:{
   via:n=>n.join(' و'),
   inD:(d,a)=>`بعد ${d}، ${a}`,now:a=>`الآن ${a}`,
   offroute:'خرجت عن المسار. جارٍ البحث عن طريق جديد.',arrived:'لقد وصلت.',
-  found:n=>`وجدت ${n}. جارٍ حساب الطرق.`,notFound:'لم أجد هذا المكان. أعد المحاولة.',
+  found:n=>`وجدت ${n}.`,nearest:(n,d)=>`الأقرب هو ${n}، على بعد ${d}.`,
+  notFound:'لم أجد هذا المكان.',sayEnglish:'قل الاسم مرة أخرى من فضلك.',
   whereTo:'إلى أين تريد أن تذهب؟',noGps:'لا أستطيع تحديد موقعك. فعّل الموقع.',
-  noRoute:'لم أجد طريقًا إلى هذا المكان.',started:'هيا بنا.',stopped:'تم إيقاف الملاحة.',
+  noRoute:'لم أجد طريقًا إلى هذا المكان.',noNear:'لم أجد شيئًا قريبًا.',started:'هيا بنا.',stopped:'تم إيقاف الملاحة.',
   dir:{turn:{left:'انعطف يسارًا',right:'انعطف يمينًا','slight left':'انعطف قليلًا يسارًا','slight right':'انعطف قليلًا يمينًا','sharp left':'انعطف بحدة يسارًا','sharp right':'انعطف بحدة يمينًا',straight:'تابع مباشرة',uturn:'قم بالدوران للخلف'},
    keep:{left:'حافظ على اليسار',right:'حافظ على اليمين',straight:'تابع مباشرة'},
    round:e=>`عند الدوار خذ المخرج ${e}`,arrive:'لقد وصلت',depart:'انطلق',onto:n=>` إلى ${n}`}}
 }};
+const U=()=>T[lang].ui;
 
-/* ============ voices (speech output) ============ */
-let voices=[];
+/* ====================== speech output ====================== */
+let voices=[],muted=false;
 function loadVoices(){try{voices=speechSynthesis.getVoices()||[]}catch(e){voices=[]}}
 if('speechSynthesis' in window){loadVoices();speechSynthesis.onvoiceschanged=()=>{loadVoices();checkVoice()}}
-const voiceFor=L=>voices.find(v=>v.lang.replace('_','-').toLowerCase().startsWith(TTSL[L]));
-/* language actually used for speaking (falls back to English when the device has no voice) */
+const voiceFor=L=>voices.find(v=>v.lang.replace('_','-').toLowerCase().startsWith(L));
 function spokenLang(){return voiceFor(lang)||!voices.length?lang:'en'}
 const SP=()=>T[spokenLang()].p;
 let warned=false;
-function checkVoice(){if(lang==='ml'&&voices.length&&!voiceFor('ml')&&!warned){warned=true;setStatus(T.ml.ui.noMl)}}
-
+function checkVoice(){if(lang==='ml'&&voices.length&&!voiceFor('ml')&&!warned){warned=true;sayInfo(T.ml.ui.noMl,'ℹ️',7000)}}
+function stopTTS(){try{speechSynthesis.cancel()}catch(e){}}
 function speak(text,L){
   return new Promise(res=>{
-    if(!('speechSynthesis' in window)||!text){res();return}
+    if(muted||!('speechSynthesis' in window)||!text){res();return}
     L=L||spokenLang();
     try{
       const u=new SpeechSynthesisUtterance(text);const v=voiceFor(L);
       if(v){u.voice=v;u.lang=v.lang}else u.lang=REC[L];
-      u.rate=1;let done=false;const fin=()=>{if(!done){done=true;res()}};
+      let done=false;const fin=()=>{if(!done){done=true;res()}};
       u.onend=fin;u.onerror=fin;setTimeout(fin,4000+text.length*120);
       speechSynthesis.speak(u);
     }catch(e){res()}
   });
 }
-function say(text){ // navigation announcement: replaces anything still queued
-  try{speechSynthesis.cancel()}catch(e){}
-  setStatus(text);speak(text);
-}
+function say(text){stopTTS();speak(text)}  /* navigation: replaces queued speech */
 
-/* ============ speech input ============ */
+/* ====================== speech input ====================== */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 let rec=null;
-function setMic(on,btn){['micFrom','micTo','fab'].forEach(id=>$(id).classList.remove('on'));if(on&&btn)$(btn).classList.add('on')}
+function setMic(on){['micBar','btnMic','nbMic'].forEach(id=>$(id).classList.toggle('on',on))}
 function stopListen(){try{rec&&rec.abort()}catch(e){}rec=null;setMic(false)}
-function listen(btn){
+function listen(L){
   return new Promise(res=>{
-    if(!SR){setStatus(T[lang].ui.noSR);res(null);return}
+    if(!SR){sayInfo(U().noSR,'⚠️',6000);res(null);return}
     stopListen();
-    const r=new SR();rec=r;r.lang=REC[lang];r.interimResults=false;r.maxAlternatives=4;r.continuous=false;
-    let done=false;const fin=v=>{if(!done){done=true;setMic(false);res(v)}};
-    r.onresult=e=>{const out=[];const rs=e.results[0];for(let i=0;i<rs.length;i++)out.push(rs[i].transcript.trim());fin(out)};
-    r.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed')setStatus(T[lang].ui.micDenied);fin(null)};
-    r.onend=()=>fin(null);
-    setMic(true,btn||'fab');setStatus(T[lang].ui.listening);
+    const r=new SR();rec=r;r.lang=REC[L||lang];r.interimResults=true;r.maxAlternatives=4;r.continuous=false;
+    let done=false,last=null;
+    const fin=v=>{if(!done){done=true;setMic(false);res(v)}};
+    r.onresult=e=>{
+      const rs=e.results[e.results.length-1];const out=[];
+      for(let i=0;i<rs.length;i++)out.push(rs[i].transcript.trim());
+      if(rs.isFinal)fin(out);else{last=out;sayInfo(out[0],'🎤',0)}
+    };
+    r.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed')sayInfo(U().micDenied,'⚠️',6000);fin(null)};
+    r.onend=()=>fin(last);
+    setMic(true);sayInfo(U().listening,'🎤',0);
     try{r.start()}catch(e){fin(null)}
   });
 }
@@ -208,9 +269,168 @@ function parseChoice(alts,n){
   return -1;
 }
 
-/* ============ geometry ============ */
+/* ====================== place understanding ====================== */
+/* nearby categories */
+const CATS={
+ fuel:{ic:'⛽',f:'["amenity"="fuel"]',r:4000},
+ food:{ic:'🍽️',f:'["amenity"~"^(restaurant|fast_food|cafe)$"]',r:2500},
+ hospital:{ic:'🏥',f:'["amenity"~"^(hospital|clinic)$"]',r:6000},
+ pharmacy:{ic:'💊',f:'["amenity"="pharmacy"]',r:3000},
+ mall:{ic:'🛍️',f:'["shop"="mall"]',r:10000},
+ mosque:{ic:'🕌',f:'["amenity"="place_of_worship"]["religion"="muslim"]',r:2500},
+ atm:{ic:'🏧',f:'["amenity"~"^(atm|bank)$"]',r:3000},
+ hotel:{ic:'🏨',f:'["tourism"="hotel"]',r:6000},
+ market:{ic:'🛒',f:'["shop"="supermarket"]',r:4000},
+ airport:{ic:'✈️',f:'["aeroway"="aerodrome"]',r:60000}
+};
+const CHIPS=['fuel','food','hospital','pharmacy','mall','mosque','atm','hotel'];
+const CATRE={
+ hotel:/\bhotels?\b|\bstay\b|താമസ|ലോഡ്ജ്|فندق/i,
+ fuel:/പെട്രോൾ|പമ്പ്|പമ്പ|ഫ്യൂവൽ|\bfuel\b|petrol|gas station|بنزين|وقود/i,
+ hospital:/ആശുപത്രി|ഹോസ്പിറ്റൽ|ക്ലിനിക്|hospital|clinic|مستشفى|مستوصف/i,
+ pharmacy:/ഫാർമസി|മെഡിക്കൽ ഷോപ്|pharmacy|chemist|صيدلية/i,
+ food:/റസ്റ്റ|റെസ്റ്റ|ഭക്ഷണ|ഹോട്ടൽ|restaurants?|\bfood\b|\bcafe\b|مطعم|كافيه/i,
+ mall:/മാൾ|\bmalls?\b|shopping|مول|مركز تسوق/i,
+ mosque:/പള്ളി|മസ്ജിദ്|mosque|masjid|مسجد|جامع/i,
+ atm:/എടിഎം|\batm\b|ബാങ്ക്|\bbank\b|صراف|بنك/i,
+ market:/സൂപ്പർ ?മാർക്കറ്റ്|supermarket|grocery|بقالة|سوبرماركت/i,
+ airport:/എയർപോർട്ട്|വിമാനത്താവളം|airport|مطار/i
+};
+const NEAR=/അടുത്തുള്ള|അടുത്ത്|അടുത്തു|സമീപ|nearest|nearby|near me|closest|around me|أقرب|قريب/i;
+const NEARG=new RegExp(NEAR.source,'gi');
+const PHRASES=[/take me to/g,/navigate to/g,/navigation to/g,/directions? to/g,/route to/g,/way to/g,/i want to go to/g,/i want to go/g,/i need to go to/g,/how (do i|to) (get|reach)( to)?/g,/show me/g,/search for/g,/خذني (إلى|الى)/g,/أريد الذهاب (إلى|الى)/g,/اريد الذهاب (إلى|الى)/g,/اذهب (إلى|الى)/g,/طريق (إلى|الى)/g,/وجهني (إلى|الى)/g,/كيف (أصل|اصل) (إلى|الى)/g,/ابحث عن/g,/من فضلك/g];
+const STOP=new Set(['എനിക്ക്','എനിക്കു','പോകണം','പോകാൻ','പോണം','പോവണം','പോവാൻ','പോകാം','വേണം','കാണിക്കൂ','കാണിക്കു','കാണിച്ചു','തരൂ','തരു','പറയൂ','ദയവായി','ഒന്ന്','വഴി','റൂട്ട്','ലൊക്കേഷൻ','നാവിഗേറ്റ്','മാപ്പ്','എങ്ങനെ','എത്താം','എത്താൻ','എവിടെ','ആണ്','ഉണ്ടോ','ഇവിടെ','ഞാൻ','നമുക്ക്','പ്ലീസ്','please','the','to','me','my','go','find','show','map','location','route','directions','navigate','of','i','want','need','a','في','إلى','الى','أين']);
+function stripMl(t){
+  const m=t.match(/^(.+?)(യിലേക്കുള്ള|ിലേക്കുള്ള|ലേക്കുള്ള|യിലേക്ക്|ിലേക്ക്|ലേക്ക്|ടേക്ക്)$/);
+  if(!m)return t;
+  let b=m[1];
+  if(m[2]==='ടേക്ക്')return b+'ട്';
+  if(m[2][0]==='ി'&&/[ക-ഺ]$/.test(b))b+='്';
+  return b;
+}
+function extractQuery(text){
+  let s=' '+text.toLowerCase().replace(/[?.!,،"“”]/g,' ')+' ';
+  const near=NEAR.test(s);
+  s=s.replace(NEARG,' ');
+  PHRASES.forEach(r=>{s=s.replace(r,' ')});
+  const toks=s.split(/\s+/).filter(t=>t&&!STOP.has(t));
+  if(toks.length)toks[toks.length-1]=stripMl(toks[toks.length-1]);
+  const q=toks.join(' ').trim();
+  for(const c in CATRE){
+    const re=CATRE[c];
+    if(re.test(q)){
+      const rest=q.replace(new RegExp(re.source,'gi'),' ').replace(/\s+/g,' ').trim();
+      if(near||rest.length<2)return{cat:c,q};
+    }
+  }
+  return{cat:null,q};
+}
+
+/* famous places: any spelling (Malayalam / Arabic / English) -> exact English search */
+const ALIAS=[
+['Jeddah, Saudi Arabia',['ജിദ്ദ','ജിദ്ദാ','ജിദ്ദ സിറ്റി','jeddah','jiddah','jidda','jedda','جدة']],
+['King Abdulaziz International Airport, Jeddah',['ജിദ്ദ എയർപോർട്ട്','ജിദ്ദ വിമാനത്താവളം','ജിദ്ദ ഇൻ്റർനാഷണൽ എയർപോർട്ട്','jeddah airport','jed airport','king abdulaziz airport','king abdulaziz international airport','مطار جدة','مطار الملك عبدالعزيز']],
+['Jeddah Corniche, Jeddah',['ജിദ്ദ കോർണിഷ്','കോർണിഷ്','കോർണീഷ്','corniche','jeddah corniche','كورنيش جدة','الكورنيش']],
+['Red Sea Mall, Jeddah',['റെഡ് സീ മാൾ','red sea mall','ريد سي مول']],
+['Mall of Arabia, Jeddah',['മാൾ ഓഫ് അറേബ്യ','mall of arabia','مول العرب']],
+['Al-Balad, Jeddah',['അൽ ബലദ്','ബലദ്','al balad','old jeddah','historic jeddah','البلد','جدة التاريخية']],
+['Al-Rahma Mosque, Jeddah',['ഫ്ലോട്ടിംഗ് മോസ്ക്','ഫ്ലോട്ടിങ് മോസ്ക്','floating mosque','al rahma mosque','مسجد الرحمة']],
+['Jeddah Tower',['ജിദ്ദ ടവർ','jeddah tower','kingdom tower','برج جدة']],
+['King Fahd Fountain, Jeddah',['കിംഗ് ഫഹദ് ഫൗണ്ടൻ','king fahd fountain','نافورة الملك فهد']],
+['Makkah, Saudi Arabia',['മക്ക','മക്കാ','makkah','mecca','مكة','مكه']],
+['Masjid al-Haram, Makkah',['മസ്ജിദുൽ ഹറം','ഹറം','ഹറം പള്ളി','കഅബ','കഅ്ബ','kaaba','kabah','masjid al haram','grand mosque','المسجد الحرام','الحرم','الكعبة']],
+['Madinah, Saudi Arabia',['മദീന','madinah','medina','المدينة','المدينه']],
+['Al-Masjid an-Nabawi, Madinah',['മസ്ജിദുന്നബവി','പ്രവാചക പള്ളി','masjid nabawi','prophet mosque','المسجد النبوي']],
+['Riyadh, Saudi Arabia',['റിയാദ്','riyadh','الرياض']],
+['Dammam, Saudi Arabia',['ദമ്മാം','dammam','الدمام']],
+['Al Khobar, Saudi Arabia',['അൽ ഖോബാർ','ഖോബാർ','khobar','الخبر']],
+['Taif, Saudi Arabia',['ത്വായിഫ്','താഇഫ്','taif','الطائف']],
+['Yanbu, Saudi Arabia',['യാമ്പു','yanbu','ينبع']],
+['Abha, Saudi Arabia',['അബ്ഹ','abha','أبها']],
+['Tabuk, Saudi Arabia',['തബൂക്ക്','tabuk','تبوك']],
+['Kochi, Kerala, India',['കൊച്ചി','എറണാകുളം','cochin','kochi','ernakulam']],
+['Cochin International Airport, Kerala',['കൊച്ചി എയർപോർട്ട്','നെടുമ്പാശ്ശേരി','നെടുമ്പാശേരി','cochin airport','kochi airport','nedumbassery']],
+['Kozhikode, Kerala, India',['കോഴിക്കോട്','calicut','kozhikode']],
+['Calicut International Airport, Karipur',['കരിപ്പൂർ','കോഴിക്കോട് എയർപോർട്ട്','calicut airport','kozhikode airport','karipur']],
+['Thiruvananthapuram, Kerala, India',['തിരുവനന്തപുരം','trivandrum','thiruvananthapuram']],
+['Trivandrum International Airport',['തിരുവനന്തപുരം എയർപോർട്ട്','trivandrum airport']],
+['Kannur, Kerala, India',['കണ്ണൂർ','kannur']],
+['Kannur International Airport',['കണ്ണൂർ എയർപോർട്ട്','kannur airport']],
+['Thrissur, Kerala, India',['തൃശ്ശൂർ','തൃശൂർ','thrissur','trichur']],
+['Malappuram, Kerala, India',['മലപ്പുറം','malappuram']],
+['Palakkad, Kerala, India',['പാലക്കാട്','palakkad','palghat']],
+['Kollam, Kerala, India',['കൊല്ലം','kollam','quilon']],
+['Kottayam, Kerala, India',['കോട്ടയം','kottayam']],
+['Alappuzha, Kerala, India',['ആലപ്പുഴ','alappuzha','alleppey']],
+['Munnar, Kerala, India',['മൂന്നാർ','munnar']],
+['Wayanad, Kerala, India',['വയനാട്','wayanad']],
+['Kasaragod, Kerala, India',['കാസർകോട്','കാസർഗോഡ്','kasaragod']],
+['Dubai, United Arab Emirates',['ദുബൈ','ദുബായ്','dubai','دبي']],
+['Burj Khalifa, Dubai',['ബുർജ് ഖലീഫ','burj khalifa','برج خليفة']],
+['Abu Dhabi, United Arab Emirates',['അബുദാബി','abu dhabi','أبوظبي']],
+['Doha, Qatar',['ദോഹ','doha','الدوحة']],
+['Muscat, Oman',['മസ്കറ്റ്','muscat','مسقط']],
+['Kuwait City, Kuwait',['കുവൈത്ത്','kuwait','الكويت']],
+['Manama, Bahrain',['ബഹ്റൈൻ','മനാമ','bahrain','manama','البحرين']],
+['New Delhi, India',['ഡൽഹി','delhi','new delhi']],
+['Mumbai, India',['മുംബൈ','mumbai','bombay']],
+['Bengaluru, India',['ബാംഗ്ലൂർ','ബെംഗളൂരു','bangalore','bengaluru']],
+['Chennai, India',['ചെന്നൈ','chennai','madras']],
+['Taj Mahal, Agra',['താജ് മഹൽ','taj mahal']]
+];
+const norm=s=>s.toLowerCase().replace(/[​-‍\s'’`.,\-]/g,'');
+const AL=[];ALIAS.forEach(([q,ks])=>ks.forEach(k=>AL.push({k:norm(k),q})));
+AL.sort((a,b)=>b.k.length-a.k.length);
+function aliasLookup(s){
+  const n=norm(s);if(n.length<2)return null;
+  for(const a of AL){
+    if(n===a.k)return a;
+    if(a.k.length>=3&&n.startsWith(a.k)&&/^[ഀ-ൿ]{1,6}$/.test(n.slice(a.k.length)))return a;
+  }
+  return null;
+}
+function aliasSuggest(s){
+  const n=norm(s);if(n.length<2)return[];
+  const seen=new Set(),out=[];
+  for(const a of AL){if(a.k.includes(n)&&!seen.has(a.q)){seen.add(a.q);out.push({alias:a.q,name:a.q.split(',')[0],sub:a.q.split(',').slice(1).join(',').trim()});if(out.length>=3)break}}
+  return out;
+}
+
+/* Malayalam -> Latin (for fuzzy geocoders) */
+const MLW={'എയർപോർട്ട്':'airport','വിമാനത്താവളം':'airport','മാൾ':'mall','ആശുപത്രി':'hospital','ഹോസ്പിറ്റൽ':'hospital','മസ്ജിദ്':'masjid','പള്ളി':'mosque','ക്ഷേത്രം':'temple','ബീച്ച്':'beach','റെയിൽവേ സ്റ്റേഷൻ':'railway station','ബസ് സ്റ്റാൻഡ്':'bus stand','ബസ് സ്റ്റേഷൻ':'bus station','ഹോട്ടൽ':'hotel','റസ്റ്റോറന്റ്':'restaurant','റെസ്റ്റോറന്റ്':'restaurant','സൂപ്പർമാർക്കറ്റ്':'supermarket','ഹൈപ്പർമാർക്കറ്റ്':'hypermarket','ബാങ്ക്':'bank','പാർക്ക്':'park','കോർണിഷ്':'corniche','യൂണിവേഴ്സിറ്റി':'university','സ്കൂൾ':'school','കോളേജ്':'college','സ്റ്റേഷൻ':'station','റോഡ്':'road','സ്ട്രീറ്റ്':'street','സിറ്റി':'city','ടവർ':'tower','മ്യൂസിയം':'museum','സ്റ്റേഡിയം':'stadium','ഫാർമസി':'pharmacy','കിംഗ്':'king','അബ്ദുൽ അസീസ്':'abdulaziz','ഫഹദ്':'fahd','പ്രിൻസ്':'prince','സുൽത്താൻ':'sultan','സെന്റർ':'center','സെൻ്റർ':'center','ലുലു':'lulu','ഗാർഡൻ':'garden','ക്ലിനിക്':'clinic','അൽ':'al'};
+const MLWK=Object.keys(MLW).sort((a,b)=>b.length-a.length);
+const MLC={'ക':'k','ഖ':'kh','ഗ':'g','ഘ':'gh','ങ':'ng','ച':'ch','ഛ':'chh','ജ':'j','ഝ':'jh','ഞ':'nj','ട':'t','ഠ':'th','ഡ':'d','ഢ':'dh','ണ':'n','ത':'th','ഥ':'th','ദ':'d','ധ':'dh','ന':'n','പ':'p','ഫ':'f','ബ':'b','ഭ':'bh','മ':'m','യ':'y','ര':'r','ല':'l','വ':'v','ശ':'sh','ഷ':'sh','സ':'s','ഹ':'h','ള':'l','ഴ':'zh','റ':'r'};
+const MLV={'അ':'a','ആ':'aa','ഇ':'i','ഈ':'ee','ഉ':'u','ഊ':'oo','ഋ':'ru','എ':'e','ഏ':'e','ഐ':'ai','ഒ':'o','ഓ':'o','ഔ':'au'};
+const MLS={'ാ':'aa','ി':'i','ീ':'ee','ു':'u','ൂ':'oo','ൃ':'ru','െ':'e','േ':'e','ൈ':'ai','ൊ':'o','ോ':'o','ൌ':'au','ൗ':'au'};
+const MLH={'ൻ':'n','ർ':'r','ൽ':'l','ൾ':'l','ൺ':'n','ൿ':'k'};
+function ml2lat(s){
+  const ch=[...s];let o='';
+  for(let i=0;i<ch.length;i++){
+    const c=ch[i];
+    if(c==='റ'&&ch[i+1]==='്'&&ch[i+2]==='റ'){o+='tt';i+=2;const n=ch[i+1];if(n==='്')i++;else if(MLS[n]!==undefined){o+=MLS[n];i++}else o+='a';continue}
+    if(MLC[c]!==undefined){
+      o+=MLC[c];const n=ch[i+1];
+      if(n==='്')i++;else if(MLS[n]!==undefined){o+=MLS[n];i++}else o+='a';
+    }else if(MLH[c])o+=MLH[c];
+    else if(MLV[c])o+=MLV[c];
+    else if(c==='ം')o+='m';else if(c==='ഃ')o+='h';
+    else if(c==='‌'||c==='‍'||c==='്'){}
+    else o+=c;
+  }
+  return o;
+}
+const hasMl=s=>/[ഀ-ൿ]/.test(s);
+const hasAr=s=>/[؀-ۿ]/.test(s);
+function toLatin(s){
+  if(!hasMl(s))return s;
+  let t=s;MLWK.forEach(k=>{t=t.split(k).join(' '+MLW[k]+' ')});
+  return ml2lat(t).replace(/\s+/g,' ').trim();
+}
+
+/* ====================== geometry ====================== */
 const R=6371000,rad=x=>x*Math.PI/180;
 function hav(a,b){const dLa=rad(b[0]-a[0]),dLo=rad(b[1]-a[1]);const s=Math.sin(dLa/2)**2+Math.cos(rad(a[0]))*Math.cos(rad(b[0]))*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(s))}
+function bearing(a,b){const y=Math.sin(rad(b[1]-a[1]))*Math.cos(rad(b[0]));const x=Math.cos(rad(a[0]))*Math.sin(rad(b[0]))-Math.sin(rad(a[0]))*Math.cos(rad(b[0]))*Math.cos(rad(b[1]-a[1]));return (Math.atan2(y,x)*180/Math.PI+360)%360}
 function distToLine(p,pts){
   let best=1e12;const k=Math.cos(rad(p[0]));
   for(let i=0;i<pts.length-1;i++){
@@ -220,36 +440,154 @@ function distToLine(p,pts){
   }
   return best;
 }
+const fmtD=m=>m<1000?`${Math.max(10,Math.round(m/10)*10)} ${U().m}`:`${m<10000?(m/1000).toFixed(1):Math.round(m/1000)} ${U().km}`;
+const fmtT=s=>{const m=Math.max(1,Math.round(s/60));if(m<60)return `${m} ${U().min}`;const h=Math.floor(m/60),r=m%60;return `${h} ${U().hr}`+(r?` ${r} ${U().min}`:'')};
 
-/* ============ map ============ */
-const map=L.map('map',{zoomControl:false}).setView([21.5433,39.1728],11); // Jeddah as default view
-L.control.zoom({position:'bottomleft'}).addTo(map);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
-const me=L.marker([0,0],{icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[18,18],iconAnchor:[9,9]}),interactive:false});
-let destMarker=null,originMarker=null,cur=null;
-const COLORS=['#1a73e8','#f57c00','#8e24aa'];
+/* ====================== map ====================== */
+const map=L.map('map',{zoomControl:false,attributionControl:true}).setView([21.5433,39.1728],11);
+const dark=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches;
+const TILES={
+  map:L.tileLayer(dark?'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png':'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:20,attribution:'© OpenStreetMap © CARTO'}),
+  sat:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles © Esri'})
+};
+let tileMode=LS.get('tiles')==='sat'?'sat':'map';
+TILES[tileMode].addTo(map);
+$('btnLayer').onclick=()=>{map.removeLayer(TILES[tileMode]);tileMode=tileMode==='map'?'sat':'map';TILES[tileMode].addTo(map);LS.set('tiles',tileMode);$('btnLayer').textContent=tileMode==='map'?'🛰️':'🗺️'};
+$('btnLayer').textContent=tileMode==='map'?'🛰️':'🗺️';
 
-/* ============ geocoding (free: Nominatim, Photon fallback) ============ */
-async function geocode(q){
-  const c=cur?`&viewbox=${cur.lon-1.5},${cur.lat+1.5},${cur.lon+1.5},${cur.lat-1.5}`:'';
-  try{
-    const r=await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=4&accept-language=${lang}&q=${encodeURIComponent(q)}${c}`);
-    const j=await r.json();
-    if(j.length)return j.map(x=>({lat:+x.lat,lon:+x.lon,name:x.display_name.split(',').slice(0,2).join(',').trim()}));
-  }catch(e){}
-  try{
-    const b=cur?`&lat=${cur.lat}&lon=${cur.lon}`:'';
-    const r=await fetch(`https://photon.komoot.io/api/?limit=4&q=${encodeURIComponent(q)}${b}`);
-    const j=await r.json();
-    return (j.features||[]).map(f=>({lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],name:[f.properties.name,f.properties.city||f.properties.state].filter(Boolean).join(', ')}));
-  }catch(e){}
-  return [];
+const meIcon=L.divIcon({className:'',html:'<div class="mePulse"></div><div class="meArrow"></div><div class="meDot"></div>',iconSize:[44,44],iconAnchor:[22,22]});
+const me=L.marker([0,0],{icon:meIcon,interactive:false,zIndexOffset:1000});
+function setMe(lat,lon,hd){
+  if(!map.hasLayer(me))me.addTo(map);
+  me.setLatLng([lat,lon]);
+  const el=me.getElement();if(!el)return;
+  const ar=el.querySelector('.meArrow');
+  if(hd==null||isNaN(hd))ar.style.display='none';else{ar.style.display='block';ar.style.transform=`rotate(${hd}deg)`}
+}
+const pins=L.layerGroup().addTo(map);
+let destMarker=null;
+function pinIcon(ic,small){return L.divIcon({className:'',html:`<div class="${small?'pinS':'pin'}">${ic}</div>`,iconSize:[small?24:34,small?24:34],iconAnchor:[small?12:17,small?24:34]})}
+
+/* ====================== state ====================== */
+let routes=[],dest=null,selIdx=0,polys=[],flow=0,nav=null,watchId=null,simT=null,wake=null,view='home',cur=null,curT=0,prevPt=null,heading=null,follow=true,candList=[];
+routes.fastest=0;routes.shortest=0;
+const COLORS=['#1a73e8','#80868b','#80868b'];
+
+function sayInfo(text,ic,ms){
+  const el=$('say');clearTimeout(sayInfo.t);
+  if(!text){el.classList.remove('show');return}
+  $('sayIc').textContent=ic||'ℹ️';$('sayTx').textContent=text;el.classList.add('show');
+  if(ms===undefined)ms=5000;
+  if(ms>0)sayInfo.t=setTimeout(()=>el.classList.remove('show'),ms);
+}
+function layout(){
+  let h=0;
+  if($('sheet').style.display==='block')h=$('sheet').offsetHeight;
+  else if($('navBar').style.display==='flex')h=$('navBar').offsetHeight;
+  document.documentElement.style.setProperty('--sh',h+'px');
+}
+if(window.ResizeObserver){const ro=new ResizeObserver(layout);ro.observe($('sheet'));ro.observe($('navBar'))}
+function setView(v){
+  view=v;
+  $('sheet').style.display=(v==='routes'||v==='results')?'block':'none';
+  $('navBar').style.display=v==='nav'?'flex':'none';
+  $('navBanner').style.display=v==='nav'?'flex':'none';
+  $('top').style.display=v==='nav'?'none':'block';
+  $('btnMic').style.display=v==='nav'?'none':'flex';
+  layout();
 }
 
-/* ============ routing (free: OSRM demo server) ============ */
+/* ====================== geocoding ====================== */
+async function fetchJSON(url,ms,opt){
+  const ac=new AbortController();const t=setTimeout(()=>ac.abort(),ms||8000);
+  try{const r=await fetch(url,Object.assign({signal:ac.signal},opt||{}));if(!r.ok)throw new Error(r.status);return await r.json()}
+  finally{clearTimeout(t)}
+}
+const cut=dn=>{const p=dn.split(',').map(s=>s.trim());return{name:p[0],sub:p.slice(1,4).join(', ')}};
+async function gNominatim(q){
+  const c=cur?`&viewbox=${(cur.lon-2).toFixed(3)},${(cur.lat+2).toFixed(3)},${(cur.lon+2).toFixed(3)},${(cur.lat-2).toFixed(3)}`:'';
+  try{const j=await fetchJSON(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&accept-language=${lang}&q=${encodeURIComponent(q)}${c}`);
+    return j.map(x=>Object.assign({lat:+x.lat,lon:+x.lon},cut(x.display_name)))}catch(e){return[]}
+}
+async function gPhoton(q){
+  const b=cur?`&lat=${cur.lat}&lon=${cur.lon}`:'';
+  try{const j=await fetchJSON(`https://photon.komoot.io/api/?limit=5&q=${encodeURIComponent(q)}${b}`);
+    return (j.features||[]).map(f=>{const p=f.properties||{};return{lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],name:p.name||p.street||q,sub:[p.district||p.city||p.county,p.state,p.country].filter(Boolean).join(', ')}})}catch(e){return[]}
+}
+async function gMeteo(q,L2){
+  if(q.length<2)return[];
+  try{const j=await fetchJSON(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=5&language=${L2}&format=json`);
+    return (j.results||[]).map(x=>({lat:x.latitude,lon:x.longitude,name:x.name,sub:[x.admin1,x.country].filter(Boolean).join(', ')}))}catch(e){return[]}
+}
+function dedupe(a){const s=new Set();return a.filter(x=>{const k=x.lat.toFixed(2)+','+x.lon.toFixed(2);if(s.has(k))return false;s.add(k);return true})}
+async function geocodeCascade(q){
+  const lat=toLatin(q);const steps=[];
+  if(hasMl(q)){steps.push(()=>gMeteo(q,'ml'),()=>gNominatim(lat),()=>gNominatim(q),()=>gMeteo(lat,'en'),()=>gPhoton(lat),()=>gPhoton(q))}
+  else if(hasAr(q)){steps.push(()=>gMeteo(q,'ar'),()=>gNominatim(q),()=>gPhoton(q))}
+  else{steps.push(()=>gNominatim(q),()=>gPhoton(q),()=>gMeteo(q,'en'))}
+  for(const s of steps){const r=await s();if(r.length)return dedupe(r)}
+  return[];
+}
+async function resolvePlace(alts){
+  for(const raw of alts.slice(0,3)){
+    const it=extractQuery(raw);
+    if(it.cat)return{cat:it.cat};
+    if(!it.q)continue;
+    const al=aliasLookup(it.q);
+    if(al){
+      let r=await gNominatim(al.q);if(!r.length)r=await gPhoton(al.q);
+      if(r.length)return{list:dedupe(r)};
+    }
+    const r=await geocodeCascade(it.q);
+    if(r.length)return{list:r};
+  }
+  return{list:[]};
+}
+
+/* ====================== nearby (Overpass) ====================== */
+async function overpass(cat,lat,lon,r){
+  const q=`[out:json][timeout:20];nwr(around:${r},${lat},${lon})${CATS[cat].f};out center 40;`;
+  for(const host of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']){
+    try{
+      const j=await fetchJSON(`${host}?data=${encodeURIComponent(q)}`,16000);
+      return (j.elements||[]).map(e=>{const t=e.tags||{};return{lat:e.lat!=null?e.lat:(e.center&&e.center.lat),lon:e.lon!=null?e.lon:(e.center&&e.center.lon),name:t['name:'+lang]||t.name||t['name:en']||t.brand||t.operator||'',sub:t['addr:street']||''}}).filter(x=>x.lat!=null)
+    }catch(e){}
+  }
+  return[];
+}
+async function nearbyFlow(cat,voice,my){
+  const u=U();sayInfo(u.searching,'🔎',0);
+  const here=await getPos();if(my!==flow)return;
+  if(!here){sayInfo(SP().noGps,'⚠️');if(voice)speak(SP().noGps);return}
+  let r=CATS[cat].r,list=[];
+  for(let i=0;i<2&&!list.length;i++){list=await overpass(cat,here.lat,here.lon,r);if(my!==flow)return;r*=3}
+  list.forEach(x=>{x.d=hav([here.lat,here.lon],[x.lat,x.lon]);if(!x.name)x.name=u.cats[cat]});
+  list.sort((a,b)=>a.d-b.d);list=list.slice(0,8);
+  if(!list.length){sayInfo(u.noNear,'⚠️');if(voice)speak(SP().noNear);return}
+  sayInfo('');
+  showResults(cat,list);
+  if(voice){
+    const n=list[0];await speak(SP().nearest(n.name,SP().d(n.d)));
+    if(my===flow)await goTo(n,list,true,my,true);
+  }
+}
+function showResults(cat,list){
+  clearRoutes();pins.clearLayers();
+  const u=U(),c=CATS[cat];
+  list.forEach(x=>L.marker([x.lat,x.lon],{icon:pinIcon(c.ic,true)}).on('click',()=>{flow++;goTo(x,list,false,flow)}).addTo(pins));
+  $('sheet').innerHTML=`<div class="grab"></div><div class="dh"><div><b>${c.ic} ${u.cats[cat]}</b><small>${u.near}</small></div><button id="shX">✕</button></div>`+
+    list.map((x,i)=>`<div class="pl" data-i="${i}"><i>${c.ic}</i><div><b>${esc(x.name)}</b><small>${fmtD(x.d)}</small></div><span>➤</span></div>`).join('');
+  setView('results');
+  $('shX').onclick=closeSheet;
+  document.querySelectorAll('.pl').forEach(e=>e.onclick=()=>{flow++;goTo(list[+e.dataset.i],list,false,flow)});
+  const b=L.latLngBounds(list.map(x=>[x.lat,x.lon]));if(cur)b.extend([cur.lat,cur.lon]);
+  map.fitBounds(b,{paddingTopLeft:[30,150],paddingBottomRight:[30,330]});
+}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ====================== routing (OSRM) ====================== */
 function parseRoute(r){
-  const steps=r.legs[0].steps;
-  const by={};
+  const steps=r.legs[0].steps,by={};
   steps.forEach(s=>{const n=s.name||s.ref;if(n&&s.maneuver.type!=='arrive')by[n]=(by[n]||0)+s.distance});
   const via=Object.entries(by).sort((a,b)=>b[1]-a[1]).slice(0,2).map(x=>x[0]);
   return{coords:r.geometry.coordinates.map(c=>[c[1],c[0]]),dist:r.distance,dur:r.duration,steps,via};
@@ -257,111 +595,101 @@ function parseRoute(r){
 async function fetchRoutes(a,b,alts){
   const base=`https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}`;
   const q=n=>`?alternatives=${n}&steps=true&overview=full&geometries=geojson`;
-  let j;
   try{
-    let r=await fetch(base+q(alts?3:'false'));
-    if(!r.ok&&alts)r=await fetch(base+q('true'));
-    j=await r.json();
+    let j;
+    try{j=await fetchJSON(base+q(alts?3:'false'),15000)}catch(e){if(!alts)throw e;j=await fetchJSON(base+q('true'),15000)}
+    return j.code==='Ok'?j.routes.map(parseRoute):[];
   }catch(e){return[]}
-  return j.code==='Ok'?j.routes.map(parseRoute):[];
 }
 
-/* ============ state ============ */
-let routes=[],dest=null,origin=null,selIdx=0,polys=[],flow=0,nav=null,watchId=null,simT=null,wake=null;
-routes.fastest=0;routes.shortest=0;
-
-function setStatus(t){$('status').textContent=t||''}
-function applyLang(){
-  const u=T[lang].ui;
-  document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
-  document.querySelectorAll('[data-i18n]').forEach(e=>e.textContent=u[e.dataset.i18n]);
-  $('from').placeholder=u.from;$('to').placeholder=u.to;$('lang').value=lang;
-  setStatus(u.hint);
-  if(routes.length)renderRoutes();
-}
+/* ====================== position ====================== */
 function getPos(){
   return new Promise(res=>{
-    if(!navigator.geolocation){res(null);return}
-    navigator.geolocation.getCurrentPosition(p=>{cur={lat:p.coords.latitude,lon:p.coords.longitude};res(cur)},()=>res(null),{enableHighAccuracy:true,timeout:12000,maximumAge:10000});
+    if(cur&&Date.now()-curT<30000){res(cur);return}
+    if(!navigator.geolocation){res(cur);return}
+    navigator.geolocation.getCurrentPosition(p=>{cur={lat:p.coords.latitude,lon:p.coords.longitude};curT=Date.now();setMe(cur.lat,cur.lon,heading);res(cur)},()=>res(cur),{enableHighAccuracy:true,timeout:12000,maximumAge:15000});
   });
 }
+function startWatch(high){
+  if(!navigator.geolocation)return;
+  if(watchId!=null)navigator.geolocation.clearWatch(watchId);
+  watchId=navigator.geolocation.watchPosition(onFix,()=>{},{enableHighAccuracy:!!high,maximumAge:high?1000:15000,timeout:25000});
+}
+function onFix(p){
+  const lat=p.coords.latitude,lon=p.coords.longitude;
+  if(nav&&nav.sim)return;
+  cur={lat,lon};curT=Date.now();
+  let hd=p.coords.heading;
+  if(prevPt&&hav(prevPt,[lat,lon])>6){hd=(hd!=null&&!isNaN(hd))?hd:bearing(prevPt,[lat,lon]);prevPt=[lat,lon]}else if(!prevPt)prevPt=[lat,lon];
+  if(hd!=null&&!isNaN(hd))heading=hd;
+  setMe(lat,lon,nav?heading:null);
+  if(nav)onPos(lat,lon,p.coords.accuracy);
+}
 
-/* ============ drawing routes ============ */
-function clearPolys(){polys.forEach(p=>map.removeLayer(p));polys=[]}
+/* ====================== routes UI ====================== */
+function clearRoutes(){polys.forEach(p=>map.removeLayer(p));polys=[]}
 function drawRoutes(){
-  clearPolys();
-  routes.forEach((r,i)=>{
-    const sel=i===selIdx;
-    const pl=L.polyline(r.coords,{color:COLORS[i%3],weight:sel?8:5,opacity:sel?.95:.55}).addTo(map);
-    pl.on('click',()=>selectRoute(i,false));
-    const mid=r.coords[Math.floor(r.coords.length*(0.4+i*0.1))];
-    pl.bindTooltip(String(i+1),{permanent:true,direction:'center',className:'lbl'}).openTooltip(L.latLng(mid[0],mid[1]));
-    polys.push(pl);
-    if(sel)pl.bringToFront();
+  clearRoutes();
+  const order=routes.map((_,i)=>i).sort((a,b)=>(a===selIdx)-(b===selIdx));
+  order.forEach(i=>{
+    const r=routes[i],sel=i===selIdx;
+    const casing=L.polyline(r.coords,{color:'#fff',weight:sel?11:8,opacity:.95,lineCap:'round',lineJoin:'round',interactive:false}).addTo(map);
+    const pl=L.polyline(r.coords,{color:COLORS[i]||'#80868b',weight:sel?7:5,opacity:1,lineCap:'round',lineJoin:'round'}).addTo(map);
+    pl.on('click',()=>selectRoute(i,true));
+    const mid=r.coords[Math.floor(r.coords.length*(0.45+i*0.1))];
+    const tip=L.tooltip({permanent:true,direction:'top',className:'etaL'+(sel?' s':''),offset:[0,-4]}).setLatLng(L.latLng(mid[0],mid[1])).setContent(fmtT(r.dur)).addTo(map);
+    polys.push(casing,pl,tip);
   });
 }
 function renderRoutes(){
-  const u=T[lang].ui,P=T[lang].p;
-  $('routeList').innerHTML=routes.map((r,i)=>{
-    const tag=routes.length>1?(i===routes.fastest?u.fast:(i===routes.shortest?u.short:'')):'';
-    return `<div class="rc ${i===selIdx?'sel':''}" data-i="${i}" style="border-color:${i===selIdx?COLORS[i%3]:''}"><span class="n" style="background:${COLORS[i%3]}">${i+1}</span><div class="t"><b>${P.t(r.dur)} · ${P.d(r.dist)}</b><small>${r.via.join(' · ')}</small></div>${tag?`<em>${tag}</em>`:''}</div>`;
-  }).join('');
+  const u=U();
+  $('sheet').innerHTML=`<div class="grab"></div><div class="dh"><div><b>${esc(dest.name)}</b><small>${esc(dest.sub||'')}</small></div><button id="shX">✕</button></div>`+
+    (candList.length>1?`<div id="alts">${candList.map((c,i)=>`<button data-i="${i}">${esc(c.name)}${c.sub?' · '+esc(c.sub.split(',')[0]):''}</button>`).join('')}</div>`:'')+
+    routes.map((r,i)=>{
+      const tag=routes.length>1?(i===routes.fastest?u.fast:(i===routes.shortest?u.short:'')):'';
+      return `<div class="rc ${i===selIdx?'sel':''}" data-i="${i}"><div class="tm">${fmtT(r.dur)}</div><div class="t">${fmtD(r.dist)}<span>${r.via.length?u.via+' '+esc(r.via.join(', ')):''}</span></div>${tag?`<em>${tag}</em>`:''}</div>`;
+    }).join('')+
+    `<div class="actions"><button class="pri" id="btnStart">➤ ${u.start}</button><button class="ghost" id="btnDemo">${u.demo}</button></div>`;
+  $('shX').onclick=closeSheet;
   document.querySelectorAll('.rc').forEach(e=>e.onclick=()=>selectRoute(+e.dataset.i,true));
+  document.querySelectorAll('#alts button').forEach(b=>b.onclick=()=>{flow++;goTo(candList[+b.dataset.i],candList,false,flow)});
+  $('btnStart').onclick=()=>startNav(false);
+  $('btnDemo').onclick=()=>startNav(true);
 }
 function selectRoute(i,speakIt){
-  selIdx=i;drawRoutes();renderRoutes();
+  selIdx=i;drawRoutes();renderRoutes();layout();
   if(speakIt){const P=SP();speak(P.chosen(P.ord[i]))}
 }
-function showRoutes(){
-  $('routes').style.display='block';$('nav').style.display='none';$('fab').classList.add('up');
-  const b=L.latLngBounds([]);routes.forEach(r=>r.coords.forEach(c=>b.extend(c)));
-  map.fitBounds(b,{paddingTopLeft:[20,190],paddingBottomRight:[20,300]});
+function closeSheet(){
+  flow++;clearRoutes();pins.clearLayers();if(destMarker){map.removeLayer(destMarker);destMarker=null}
+  routes=[];routes.fastest=0;routes.shortest=0;dest=null;setView('home');sayInfo('');
 }
 
-/* ============ main flow: destination -> routes -> choose -> start ============ */
-async function planRoute(query,voice){
-  const my=++flow;const u=T[lang].ui;
-  stopNav(true);
-  if(!query){return}
-  $('cands').innerHTML='';
-  setStatus(u.searching);
-
-  // origin
-  const fromTxt=$('from').value.trim();
-  if(!fromTxt||fromTxt===u.myloc){
-    origin=await getPos();
-    if(my!==flow)return;
-    if(!origin){setStatus(SP().noGps);if(voice)await speak(SP().noGps);return}
-    $('from').value=u.myloc;
-  }else{
-    const o=await geocode(fromTxt);if(my!==flow)return;
-    if(!o.length){setStatus(SP().notFound);if(voice)await speak(SP().notFound);return}
-    origin=o[0];
+/* ====================== main flow ====================== */
+async function goTo(place,list,voice,my,quiet){
+  dest=place;candList=list&&list.length>1&&!list[0].d?list.slice(0,5):[];
+  $('q').value=place.name;$('clr').style.display='inline-block';hideSuggest();
+  pins.clearLayers();clearRoutes();
+  if(destMarker)map.removeLayer(destMarker);
+  destMarker=L.marker([place.lat,place.lon],{icon:pinIcon('📍'),interactive:false}).addTo(map);
+  const P=SP();
+  if(voice&&!quiet)speak(P.found(place.name));
+  sayInfo(U().routing,'🧭',0);
+  const o=await getPos();if(my!==flow)return;
+  if(!o){
+    map.setView([place.lat,place.lon],15);
+    routes=[];$('sheet').innerHTML=`<div class="grab"></div><div class="dh"><div><b>${esc(place.name)}</b><small>${esc(place.sub||'')}</small></div><button id="shX">✕</button></div>`;
+    setView('results');$('shX').onclick=closeSheet;
+    sayInfo(P.noGps,'⚠️');return;
   }
-
-  // destination
-  const cands=await geocode(query);if(my!==flow)return;
-  if(!cands.length){setStatus(SP().notFound);if(voice){await speak(SP().notFound)}return}
-  dest=cands[0];
-  $('to').value=dest.name;
-  if(cands.length>1){
-    $('cands').innerHTML=cands.map((c,i)=>`<button data-i="${i}">${c.name}</button>`).join('');
-    document.querySelectorAll('#cands button').forEach(b=>b.onclick=()=>{$('to').value=cands[+b.dataset.i].name;dest=cands[+b.dataset.i];planRoute(dest.name,false)});
-  }
-  if(voice)speak(SP().found(dest.name));
-  setStatus(u.routing);
-
-  routes=await fetchRoutes(origin,dest,true);if(my!==flow)return;
-  if(!routes.length){setStatus(SP().noRoute);if(voice)await speak(SP().noRoute);return}
+  routes=await fetchRoutes(o,place,true);if(my!==flow)return;
+  if(!routes.length){map.setView([place.lat,place.lon],14);sayInfo(P.noRoute,'⚠️');if(voice)speak(P.noRoute);return}
   routes.fastest=routes.reduce((b,r,i)=>r.dur<routes[b].dur?i:b,0);
   routes.shortest=routes.reduce((b,r,i)=>r.dist<routes[b].dist?i:b,0);
   selIdx=routes.fastest;
-  if(destMarker)map.removeLayer(destMarker);
-  destMarker=L.marker([dest.lat,dest.lon],{icon:L.divIcon({className:'',html:'<div class="dest">📍</div>',iconSize:[30,30],iconAnchor:[15,30]}),interactive:false}).addTo(map);
-  if(originMarker)map.removeLayer(originMarker);
-  me.setLatLng([origin.lat,origin.lon]).addTo(map);
-  drawRoutes();renderRoutes();showRoutes();setStatus('');
-
+  drawRoutes();renderRoutes();setView('routes');sayInfo('');
+  const b=L.latLngBounds([]);routes.forEach(r=>r.coords.forEach(c=>b.extend(c)));
+  map.fitBounds(b,{paddingTopLeft:[30,150],paddingBottomRight:[30,320]});
   if(voice){await readRoutes(my);if(my===flow)await choiceDialog(my)}
 }
 async function readRoutes(my){
@@ -373,32 +701,63 @@ async function readRoutes(my){
     t+=' '+P.line(P.ord[i],r.via.length?P.via(r.via):'',P.d(r.dist),P.t(r.dur),tag);
   }
   if(n>1)t+=' '+P.ask;
-  setStatus(t);await speak(t);
+  sayInfo(t,'🔊',0);await speak(t);
 }
 async function choiceDialog(my){
-  for(let attempt=0;attempt<2&&my===flow;attempt++){
-    if(routes.length>1){
+  if(routes.length>1){
+    for(let attempt=0;attempt<2&&my===flow;attempt++){
       const a=await listen();if(my!==flow)return;
-      if(!a){if(attempt===0){await speak(SP().ask)}continue}
-      setStatus(`${T[lang].ui.heard}: ${a[0]}`);
-      const c=parseCmd(a);if(c==='start'&&routes.length>1){/* "start" before choosing -> go with selected */break}
+      if(!a){if(attempt===0)await speak(SP().ask);continue}
+      sayInfo(`${U().heard}: ${a[0]}`,'🎤',3000);
+      if(parseCmd(a)==='start')break;
       const idx=parseChoice(a,routes.length);
       if(idx>=0){selectRoute(idx,false);const P=SP();await speak(P.chosen(P.ord[idx]));break}
       await speak(SP().ask);
-    }else break;
+    }
   }
   if(my!==flow)return;
-  // wait for "start"
-  const a=await listen();if(my!==flow||!a)return;
+  const a=await listen();sayInfo('');if(my!==flow||!a)return;
+  if(parseCmd(a)==='start')startNav(false);
+  else{const idx=parseChoice(a,routes.length);if(idx>=0)selectRoute(idx,true)}
+}
+async function searchFlow(alts,voice,my,quiet){
+  sayInfo(U().searching,'🔎',0);
+  const r=await resolvePlace(alts);if(my!==flow)return true;
+  if(r.cat){await nearbyFlow(r.cat,voice,my);return true}
+  if(!r.list.length){sayInfo(SP().notFound,'⚠️');if(voice&&!quiet)await speak(SP().notFound);return false}
+  await goTo(r.list[0],r.list,voice,my);return true;
+}
+async function voiceSearch(){
+  const my=++flow;stopTTS();
+  await speak(SP().whereTo);if(my!==flow)return;
+  let a=await listen();if(my!==flow)return;
+  if(!a){sayInfo(U().hint,'🎤');return}
+  sayInfo(`${U().heard}: ${a[0]}`,'🎤',3000);$('q').value=a[0];
+  const ok=await searchFlow(a,true,my,lang==='ml');
+  if(!ok&&lang==='ml'&&my===flow){ /* Malayalam recognition often garbles English names: retry in English */
+    await speak(SP().sayEnglish);if(my!==flow)return;
+    a=await listen('en');if(my!==flow)return;
+    if(a){$('q').value=a[0];const ok2=await searchFlow(a,true,my,true);if(!ok2&&my===flow)await speak(SP().notFound)}
+  }
+}
+async function voiceMain(){
+  if(rec){stopListen();sayInfo('');return}
+  if(nav)return voiceNavCmd();
+  if(view==='routes'){stopTTS();return choiceDialog(++flow)}
+  return voiceSearch();
+}
+async function voiceNavCmd(){
+  const a=await listen();if(!a)return;sayInfo('');
   const c=parseCmd(a);
-  if(c==='start')startNav(false);
-  else{const idx=parseChoice(a,routes.length);if(idx>=0){selectRoute(idx,true)}}
+  if(c==='stop')stopNav(false);
+  else if(c==='repeat')repeatInstr();
+  else{const my=++flow;stopNav(true);$('q').value=a[0];searchFlow(a,true,my)}
 }
 
-/* ============ navigation ============ */
+/* ====================== navigation ====================== */
 const silentStep=s=>{const ty=s.maneuver.type,m=s.maneuver.modifier;return ty==='exit roundabout'||ty==='exit rotary'||ty==='notification'||((ty==='new name'||ty==='continue')&&(!m||m==='straight'))};
-function act(L,st){
-  const D=T[L].p.dir,m=st.maneuver,ty=m.type,mod=m.modifier||'straight';let a;
+function act(L2,st){
+  const D=T[L2].p.dir,m=st.maneuver,ty=m.type,mod=m.modifier||'straight';let a;
   if(ty==='arrive')a=D.arrive;
   else if(ty==='depart')a=D.depart;
   else if(ty==='roundabout'||ty==='rotary'||ty==='roundabout turn')a=D.round(m.exit||1);
@@ -409,55 +768,61 @@ function act(L,st){
 }
 function icon(st){const t=st.maneuver.type,m=st.maneuver.modifier||'';
   if(t==='arrive')return '🏁';if(t==='roundabout'||t==='rotary')return '⟳';if(m==='uturn')return '↩';
+  if(m.includes('sharp')&&m.includes('left'))return '↙';if(m.includes('sharp')&&m.includes('right'))return '↘';
+  if(m.includes('slight')&&m.includes('left'))return '↖';if(m.includes('slight')&&m.includes('right'))return '↗';
   if(m.includes('left'))return '⬅';if(m.includes('right'))return '➡';return '⬆'}
-function newNav(route){return{route,k:1,far:false,near:false,now:false,minD:1e9,off:0,busy:false,lastRe:0}}
+const newNav=route=>({route,k:1,far:false,near:false,now:false,minD:1e9,off:0,busy:false,lastRe:0,sim:false});
 
 async function startNav(sim){
   if(!routes.length)return;
   const route=routes[selIdx];
-  clearPolys();
-  polys=[L.polyline(route.coords,{color:COLORS[selIdx%3],weight:8,opacity:.95}).addTo(map)];
-  nav=newNav(route);nav.sim=sim;
-  $('routes').style.display='none';$('nav').style.display='block';$('fab').classList.add('up');
-  me.addTo(map);
-  const P=SP();
-  const first=act(spokenLang(),route.steps[0]);
-  const nxt=route.steps[1];
-  let t=P.started+' '+first+'.';
-  if(nxt){t+=' '+P.inD(P.d(route.steps[0].distance),act(spokenLang(),nxt))+'.'}
+  clearRoutes();pins.clearLayers();
+  const c1=L.polyline(route.coords,{color:'#fff',weight:12,opacity:.95,lineCap:'round',interactive:false}).addTo(map);
+  const c2=L.polyline(route.coords,{color:'#1a73e8',weight:8,opacity:1,lineCap:'round',interactive:false}).addTo(map);
+  polys=[c1,c2];
+  nav=newNav(route);nav.sim=sim;follow=true;prevPt=null;
+  setView('nav');sayInfo('');
+  const P=SP(),L2=spokenLang();
+  let t=P.started+' '+act(L2,route.steps[0])+'.';
+  if(route.steps[1])t+=' '+P.inD(P.d(route.steps[0].distance),act(L2,route.steps[1]))+'.';
   say(t);
   try{if(navigator.wakeLock)wake=await navigator.wakeLock.request('screen')}catch(e){}
-  if(sim)runSim();
-  else if(navigator.geolocation){
-    watchId=navigator.geolocation.watchPosition(p=>onPos(p.coords.latitude,p.coords.longitude,p.coords.accuracy),()=>say(SP().noGps),{enableHighAccuracy:true,maximumAge:1000,timeout:20000});
-  }
+  const p0=route.coords[0];
+  if(cur)map.setView([cur.lat,cur.lon],17);else map.setView(p0,17);
+  if(sim)runSim();else startWatch(true);
   updateNavUI(route.steps[0].distance);
 }
 function stopNav(silent){
-  if(watchId!=null){navigator.geolocation.clearWatch(watchId);watchId=null}
   if(simT){clearInterval(simT);simT=null}
   try{wake&&wake.release()}catch(e){}wake=null;
-  const was=!!nav;nav=null;
-  if(was&&!silent){try{speechSynthesis.cancel()}catch(e){}speak(SP().stopped)}
-  $('nav').style.display='none';
-  if(routes.length&&was&&!silent){drawRoutes();showRoutes()}else if(!routes.length){$('fab').classList.remove('up')}
+  const was=!!nav;nav=null;muted=false;$('nbMute').textContent='🔊';
+  if(was){startWatch(false);setMe(cur?cur.lat:0,cur?cur.lon:0,null)}
+  if(was&&!silent){stopTTS();speak(SP().stopped)}
+  if(was){clearRoutes();if(routes.length&&!silent){drawRoutes();renderRoutes();setView('routes')}else setView('home')}
 }
 function updateNavUI(d){
   if(!nav)return;
-  const P=T[lang].p,st=nav.route.steps[nav.k];if(!st)return;
-  $('navIcon').textContent=icon(st);
-  $('navText').textContent=`${P.d(d)} · ${act(lang,st)}`;
+  const st=nav.route.steps[nav.k];if(!st)return;
+  $('nbIcon').textContent=icon(st);
+  $('nbDist').textContent=fmtD(d);
+  $('nbText').textContent=act(lang,st);
+  const nx=nav.route.steps[nav.k+1];
+  $('nbThen').textContent=nx&&st.distance<500?`${U().then}: ${act(lang,nx)}`:'';
   let rem=d;for(let j=nav.k+1;j<nav.route.steps.length;j++)rem+=nav.route.steps[j].distance;
   const tm=nav.route.dur*(rem/nav.route.dist);
-  $('navMeta').textContent=`${T[lang].ui.left}: ${P.d(rem)} · ${P.t(tm)}`;
+  const eta=new Date(Date.now()+tm*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  $('nbRem').textContent=fmtT(tm);
+  $('nbSub').textContent=`${fmtD(rem)} · ${eta}`;
+}
+function repeatInstr(){
+  if(!nav||!cur)return;const st=nav.route.steps[nav.k];if(!st)return;
+  const P=SP();say(P.inD(P.d(hav([cur.lat,cur.lon],[st.maneuver.location[1],st.maneuver.location[0]])),act(spokenLang(),st)));
 }
 async function onPos(lat,lon,acc){
-  me.setLatLng([lat,lon]);cur={lat,lon};
   if(!nav)return;
-  if(!nav.sim||true)map.setView([lat,lon],Math.max(map.getZoom(),16),{animate:true});
+  setMe(lat,lon,heading);
+  if(follow){const z=map.getZoom();map.setView([lat,lon],z<16?17:z,{animate:true,duration:.6})}
   const p=[lat,lon],steps=nav.route.steps;
-  let k=nav.k;
-  // progress through maneuvers
   for(let guard=0;guard<3;guard++){
     const st=steps[nav.k];if(!st)break;
     const d=hav(p,[st.maneuver.location[1],st.maneuver.location[0]]);
@@ -465,82 +830,100 @@ async function onPos(lat,lon,acc){
     const last=st.maneuver.type==='arrive';
     if(last&&d<25){say(SP().arrived);const n=nav;setTimeout(()=>{if(nav===n)stopNav(true)},4000);return}
     if(!last&&(d<25||(nav.minD<80&&d>nav.minD+25))){nav.k++;nav.far=nav.near=nav.now=false;nav.minD=1e9;continue}
-    // announcements
     const sl=steps[nav.k-1].distance,P=SP(),L2=spokenLang();
     if(!silentStep(st)){
       const a=act(L2,st);
       if(!nav.far&&sl>900&&d<=700&&d>260){nav.far=true;say(P.inD(P.d(Math.round(d/100)*100),a))}
-      else if(!nav.near&&d<=230&&d>60){nav.near=true;nav.far=true;say(P.inD(P.d(d),a))}
+      else if(!nav.near&&d<=230&&d>60){nav.near=nav.far=true;say(P.inD(P.d(d),a))}
       else if(!nav.now&&d<=60){nav.now=nav.near=nav.far=true;say(last?P.arrived:P.now(a))}
     }
     updateNavUI(d);
     break;
   }
-  // off route -> reroute
   const lim=Math.max(70,(acc||0)*1.5);
-  if(distToLine(p,nav.route.coords)>lim){nav.off++}else nav.off=0;
+  if(distToLine(p,nav.route.coords)>lim)nav.off++;else nav.off=0;
   if(nav.off>=3&&!nav.busy&&Date.now()-nav.lastRe>15000){
     nav.busy=true;nav.lastRe=Date.now();say(SP().offroute);
     const rs=await fetchRoutes({lat,lon},dest,false);
-    if(nav&&rs.length){const old=nav;nav=newNav(rs[0]);nav.sim=old.sim;nav.lastRe=old.lastRe;
-      clearPolys();polys=[L.polyline(rs[0].coords,{color:COLORS[selIdx%3],weight:8,opacity:.95}).addTo(map)];routes=[rs[0]];selIdx=0}
-    else if(nav)nav.busy=false;
+    if(nav&&rs.length){
+      const old=nav;nav=newNav(rs[0]);nav.sim=old.sim;nav.lastRe=old.lastRe;
+      clearRoutes();
+      polys=[L.polyline(rs[0].coords,{color:'#fff',weight:12,opacity:.95,lineCap:'round',interactive:false}).addTo(map),L.polyline(rs[0].coords,{color:'#1a73e8',weight:8,lineCap:'round',interactive:false}).addTo(map)];
+      routes=[rs[0]];selIdx=0;
+      if(nav.sim){clearInterval(simT);simT=null;runSim(lat,lon)}
+    }else if(nav)nav.busy=false;
   }
 }
-/* demo: drives along the chosen route so you can test without moving */
+/* demo: drives along the chosen route so it can be tested without moving */
 function runSim(){
   const c=nav.route.coords;const cum=[0];for(let i=1;i<c.length;i++)cum.push(cum[i-1]+hav(c[i-1],c[i]));
-  let s=0;const speed=40;
+  let s=0,prev=null;
   simT=setInterval(()=>{
-    s+=speed;if(s>cum[cum.length-1])s=cum[cum.length-1];
+    s=Math.min(s+45,cum[cum.length-1]);
     let i=1;while(i<cum.length-1&&cum[i]<s)i++;
     const seg=cum[i]-cum[i-1]||1,t=(s-cum[i-1])/seg;
-    onPos(c[i-1][0]+(c[i][0]-c[i-1][0])*t,c[i-1][1]+(c[i][1]-c[i-1][1])*t,5);
+    const la=c[i-1][0]+(c[i][0]-c[i-1][0])*t,lo=c[i-1][1]+(c[i][1]-c[i-1][1])*t;
+    if(prev&&hav(prev,[la,lo])>2)heading=bearing(prev,[la,lo]);
+    prev=[la,lo];cur={lat:la,lon:lo};curT=Date.now();
+    onPos(la,lo,5);
     if(s>=cum[cum.length-1]){clearInterval(simT);simT=null}
   },1000);
 }
 
-/* ============ UI wiring ============ */
-async function voiceDestination(btn){
-  const my=++flow;stopNav(true);
-  await speak(SP().whereTo);
-  if(my!==flow)return;
-  const a=await listen(btn);if(my!==flow)return;
-  if(!a){setStatus(T[lang].ui.hint);return}
-  setStatus(`${T[lang].ui.heard}: ${a[0]}`);
-  $('to').value=a[0];
-  planRoute(a[0],true);
+/* ====================== search box & suggestions ====================== */
+let sgT=null,sgSeq=0;
+function hideSuggest(){$('suggest').style.display='none';$('suggest').innerHTML=''}
+function showSuggest(items){
+  if(!items.length){hideSuggest();return}
+  $('suggest').innerHTML=items.map((x,i)=>`<div class="sg" data-i="${i}"><i>${x.alias?'⭐':'📍'}</i><div><b>${esc(x.name)}</b><small>${esc(x.sub||'')}</small></div></div>`).join('');
+  $('suggest').style.display='block';
+  document.querySelectorAll('.sg').forEach(e=>e.onclick=()=>{
+    const it=items[+e.dataset.i];const my=++flow;hideSuggest();$('q').blur();
+    if(it.alias)searchFlow([it.alias],false,my);else goTo(it,[it],false,my);
+  });
 }
-$('go').onclick=()=>{const q=$('to').value.trim();if(q)planRoute(q,false)};
-$('to').addEventListener('keydown',e=>{if(e.key==='Enter')$('go').click()});
-$('micTo').onclick=()=>voiceDestination('micTo');
-$('micFrom').onclick=async()=>{
-  const a=await listen('micFrom');if(a){$('from').value=a[0];setStatus(`${T[lang].ui.heard}: ${a[0]}`)}
+$('q').addEventListener('input',()=>{
+  const v=$('q').value.trim();$('clr').style.display=v?'inline-block':'none';
+  clearTimeout(sgT);if(v.length<2){hideSuggest();return}
+  const seq=++sgSeq;
+  sgT=setTimeout(async()=>{
+    const al=aliasSuggest(v);
+    const ph=await gPhoton(toLatin(v));
+    if(seq!==sgSeq)return;
+    const seen=new Set(al.map(a=>a.name.toLowerCase()));
+    showSuggest(al.concat(ph.filter(p=>!seen.has(p.name.toLowerCase())).slice(0,4)));
+  },320);
+});
+$('q').addEventListener('keydown',e=>{
+  if(e.key==='Enter'){const v=$('q').value.trim();if(v){hideSuggest();$('q').blur();searchFlow([v],false,++flow)}}
+});
+$('clr').onclick=()=>{$('q').value='';$('clr').style.display='none';hideSuggest();$('q').focus()};
+$('micBar').onclick=voiceMain;
+$('btnMic').onclick=voiceMain;
+$('nbMic').onclick=voiceMain;
+$('nbExit').onclick=()=>stopNav(false);
+$('nbMute').onclick=()=>{muted=!muted;$('nbMute').textContent=muted?'🔇':'🔊';if(muted)stopTTS()};
+$('btnLoc').onclick=async()=>{
+  follow=true;const p=await getPos();
+  if(p){setMe(p.lat,p.lon,nav?heading:null);map.setView([p.lat,p.lon],Math.max(map.getZoom(),nav?17:15))}else sayInfo(SP().noGps,'⚠️');
 };
-$('fab').onclick=async()=>{
-  if(rec){stopListen();return}
-  if(nav){ // voice commands while driving
-    const a=await listen('fab');if(!a)return;
-    const c=parseCmd(a);
-    if(c==='stop')stopNav(false);
-    else if(c==='repeat')$('btnRepeat').click();
-    else{ // anything else = new destination
-      const my=++flow;stopNav(true);$('to').value=a[0];planRoute(a[0],true)}
-    return;
-  }
-  if(routes.length&&$('routes').style.display==='block'){flow++;const my=flow;await choiceDialog(my);return}
-  voiceDestination('fab');
-};
-$('btnStart').onclick=()=>startNav(false);
-$('btnDemo').onclick=()=>startNav(true);
-$('btnStop').onclick=()=>stopNav(false);
-$('btnRepeat').onclick=()=>{if(!nav)return;const st=nav.route.steps[nav.k];if(st)say(SP().inD(SP().d(hav([cur.lat,cur.lon],[st.maneuver.location[1],st.maneuver.location[0]])),act(spokenLang(),st)))};
+map.on('dragstart',()=>{follow=false});
+function renderChips(){
+  $('chips').innerHTML=CHIPS.map(c=>`<button class="chip" data-c="${c}">${CATS[c].ic} ${U().cats[c]}</button>`).join('');
+  document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{const my=++flow;hideSuggest();nearbyFlow(b.dataset.c,false,my)});
+}
+function applyLang(){
+  document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
+  $('q').placeholder=U().ph;$('lang').value=lang;renderChips();
+  if(view==='routes'&&dest)renderRoutes();
+}
 $('lang').onchange=e=>{lang=e.target.value;LS.set('lang',lang);warned=false;applyLang();checkVoice()};
 
+/* ====================== start ====================== */
 applyLang();
-if(!SR)setStatus(T[lang].ui.noSR);
-if(location.protocol==='file:')console.warn('Microphone/location need HTTPS or localhost.');
-getPos().then(p=>{if(p){map.setView([p.lat,p.lon],14);me.setLatLng([p.lat,p.lon]).addTo(map)}});
+if(!SR)sayInfo(U().noSR,'⚠️',7000);else sayInfo(U().hint,'🎤',4000);
+getPos().then(p=>{if(p){map.setView([p.lat,p.lon],14);setMe(p.lat,p.lon,null)}});
+startWatch(false);
 </script>
 </body>
 </html>
