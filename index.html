@@ -47,6 +47,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 #say i{font-style:normal;font-size:20px}
 /* bottom sheet */
 #livePanel{display:none;position:absolute;z-index:1300;left:0;right:0;bottom:0;max-width:640px;margin:0 auto;background:var(--card);border-radius:22px 22px 0 0;box-shadow:0 -2px 18px rgba(0,0,0,.35);padding:14px 14px calc(16px + env(safe-area-inset-bottom));max-height:80vh;overflow:auto}
+#verTag{position:absolute;z-index:1200;left:6px;bottom:calc(2px + env(safe-area-inset-bottom));font-size:10px;opacity:.65;color:var(--txt,#222);pointer-events:none;background:rgba(255,255,255,.6);border-radius:6px;padding:0 4px}
 #livePanel h3{margin:0 0 8px;font-size:17px}
 #livePanel .lr{display:flex;align-items:center;gap:10px;padding:11px 4px;border-top:1px solid rgba(128,128,128,.25);font-size:15px}
 #livePanel .lr b{flex:1;font-weight:500}#livePanel .lr small{display:block;color:var(--mut);font-size:12px;font-weight:400}
@@ -140,6 +141,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
   <button class="fab big" id="btnMic" aria-label="voice">🎤</button>
 </div>
 
+<div id="verTag"></div>
 <div id="liveBar"></div>
 <div id="livePanel"></div>
 <div id="sheet"></div>
@@ -1380,6 +1382,9 @@ $('repHaz').onclick=()=>{if(addReport('hazard'))say(SP().reported(T[spokenLang()
 
 
 /* ====================== LIVE: traffic, satellite, shared reports, location share ====================== */
+const APP_VERSION='v1.7 · 04 Dec 2026 · build 10';
+$('verTag').textContent=APP_VERSION;
+async function forceUpdate(){try{const rs=await navigator.serviceWorker.getRegistrations();for(const x of rs)await x.unregister();const ks=await caches.keys();for(const k of ks)await caches.delete(k)}catch(e){}location.href=location.pathname+'?u='+Date.now()}
 const NTFY='https://ntfy.sh/';
 const rnd=n=>{let o='';const c='abcdefghijkmnpqrstuvwxyz23456789';for(let i=0;i<n;i++)o+=c[Math.floor(Math.random()*c.length)];return o};
 const LIVE={traffic:LS.get('traffic')==='1',gibs:LS.get('gibs')==='1',comm:LS.get('comm')!=='0',tLayer:null,gLayer:null,es:new Map(),shareId:LS.get('shareId')||null,shareOn:false,shareT:null,viewES:null};
@@ -1479,6 +1484,7 @@ function renderLive(){
   <div class="lr"><b>👥 എല്ലാവരുടെയും റിപ്പോർട്ടുകൾ<small>പോലീസ്/ക്യാമറ/അപകടം മറ്റുള്ളവർ അയച്ചത് കിട്ടും, നിങ്ങളുടേതും പോകും</small></b><button class="lb ${LIVE.comm?'on':''}" id="lvCm">${LIVE.comm?'ON':'OFF'}</button></div>
   <div class="lr"><b>📍 എൻ്റെ ലൈവ് ലൊക്കേഷൻ ഷെയർ<small>${LIVE.shareOn?shareLink():'ലിങ്ക് അയച്ചാൽ അവർക്ക് മാപ്പിൽ തത്സമയം കാണാം'}</small></b><button class="lb ${LIVE.shareOn?'on':''}" id="lvSh">${LIVE.shareOn?'STOP':'START'}</button></div>
   ${LIVE.shareOn?'<div class="lr"><b>ലിങ്ക് വീണ്ടും അയക്കാം</b><button class="lb" id="lvCp">📋 പകർത്തുക</button></div>':''}
+  <div class="lr"><b>ℹ️ ആപ്പ് വേർഷൻ<small>${APP_VERSION}</small></b><button class="lb" id="lvUp">🔄 അപ്ഡേറ്റ്</button></div>
   <div class="lr"><b style="color:var(--mut);font-size:12px;font-weight:400">⚠️ റിപ്പോർട്ടുകൾ പൊതുവായ സൗജന്യ സെർവർ വഴിയാണ്; ആർക്കും അയക്കാം, കൃത്യത ഉറപ്പില്ല. ലൊക്കേഷൻ ലിങ്ക് അറിയുന്നവർക്ക് മാത്രം കാണാം – ആവശ്യം കഴിഞ്ഞാൽ STOP ചെയ്യുക.</b><button class="lb" id="lvX">✕</button></div>`;
   $('lvTr').onclick=()=>{
     let key=LS.get('ttkey');
@@ -1489,6 +1495,7 @@ function renderLive(){
   $('lvSh').onclick=()=>{LIVE.shareOn?stopShare():startShare()};
   if($('lvCp'))$('lvCp').onclick=()=>{if(navigator.share)navigator.share({url:shareLink()}).catch(()=>{});else if(navigator.clipboard)navigator.clipboard.writeText(shareLink())};
   $('lvX').onclick=()=>{p.style.display='none'};
+  $('lvUp').onclick=forceUpdate;
 }
 $('btnLive').onclick=()=>{const p=$('livePanel');if(p.style.display==='block'){p.style.display='none'}else{renderLive();p.style.display='block'}};
 applyTraffic();applyGibs();drawReports();
