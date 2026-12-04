@@ -699,7 +699,7 @@ async function geocodeCascade(q){
 }
 async function resolvePlace(alts){
   for(const raw of alts.slice(0,3)){
-    const spl=savedFromText(raw);if(spl)return{list:[spl]};
+    const spl=savedFromText(raw)||favFromText(raw);if(spl)return{list:[spl]};
     const it=extractQuery(raw);
     if(it.cat)return{cat:it.cat};
     if(!it.q)continue;
@@ -765,11 +765,18 @@ function parseRoute(r){
 }
 async function fetchRoutes(a,b,alts){
   const base=`https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}`;
-  const q=n=>`?alternatives=${n}&steps=true&overview=full&geometries=geojson`;
-  try{
+  const tryF=async ex=>{
+    const q=n=>`?alternatives=${n}&steps=true&overview=full&geometries=geojson`+(ex?`&exclude=${ex}`:'');
     let j;
     try{j=await fetchJSON(base+q(alts?3:'false'),15000)}catch(e){if(!alts)throw e;j=await fetchJSON(base+q('true'),15000)}
     return j.code==='Ok'?j.routes.map(parseRoute):[];
+  };
+  const ex=LS.get('avoid')||'';
+  try{
+    if(ex){let r=[];try{r=await tryF(ex)}catch(e){}
+      if(r.length){routes.avoidOk=true;return r}
+      routes.avoidOk=false}
+    return await tryF('');
   }catch(e){return[]}
 }
 
@@ -820,8 +827,8 @@ function renderRoutes(){
       const tag=routes.length>1?(i===routes.fastest?u.fast:(i===routes.shortest?u.short:'')):'';
       return `<div class="rc ${i===selIdx?'sel':''}" data-i="${i}"><div class="tm">${fmtT(r.dur)}</div><div class="t">${fmtD(r.dist)}<span>${r.via.length?u.via+' '+esc(r.via.join(', ')):''}</span></div>${tag?`<em>${tag}</em>`:''}</div>`;
     }).join('')+
-    `<div class="actions"><button class="ghost" id="btnWx">🌦️ ${X(['കാലാവസ്ഥ','Weather','الطقس'])}</button><button class="ghost" id="btnInfo">ℹ️ ${X(['വിവരങ്ങൾ','Info','معلومات'])}</button></div><div class="actions"><button class="pri" id="btnStart">➤ ${u.start}</button><button class="ghost" id="btnDemo">${u.demo}</button></div>`;
-  $('btnWx').onclick=showWeather;$('btnInfo').onclick=()=>placeInfo(dest);wxMini();
+    `<div class="actions" style="flex-wrap:wrap"><button class="ghost" id="btnFav">⭐ ${X(['സേവ്','Save','حفظ'])}</button><button class="ghost" id="btnAvoid">🚫 ${avoidLbl()}</button><button class="ghost" id="btnFuel">⛽ ${X(['ഇന്ധനം','Fuel','وقود'])}</button><button class="ghost" id="btnOff">📥 ${X(['ഓഫ്‌ലൈൻ','Offline','دون اتصال'])}</button></div><div class="actions"><button class="ghost" id="btnWx">🌦️ ${X(['കാലാവസ്ഥ','Weather','الطقس'])}</button><button class="ghost" id="btnInfo">ℹ️ ${X(['വിവരങ്ങൾ','Info','معلومات'])}</button></div><div class="actions"><button class="pri" id="btnStart">➤ ${u.start}</button><button class="ghost" id="btnDemo">${u.demo}</button></div>`;
+  $('btnFav').onclick=saveFav;$('btnAvoid').onclick=cycleAvoid;$('btnFuel').onclick=setFuel;$('btnOff').onclick=saveOffline;$('btnWx').onclick=showWeather;$('btnInfo').onclick=()=>placeInfo(dest);wxMini();
   $('shX').onclick=closeSheet;
   document.querySelectorAll('.rc').forEach(e=>e.onclick=()=>selectRoute(+e.dataset.i,true));
   document.querySelectorAll('#alts button').forEach(b=>b.onclick=()=>{flow++;goTo(candList[+b.dataset.i],candList,false,flow)});
@@ -1148,10 +1155,12 @@ function navTick(lat,lon,spd){
   }
   $('lim').style.display=lim?'flex':'none';if(lim)$('limV').textContent=lim;
   if(opts.tips&&nav.s>=nav.nextTip&&!nav.tipBusy)autoTip();
+  try{fuelTick()}catch(e){}
 }
 function navInit(){
   camLayer.clearLayers();$('lim').style.display='none';$('spdV').textContent='–';
   if(nav)nav.t0=Date.now();
+  fuelInit();
   navRouteChanged();
   if(opts.agent&&SR)agentStart();
   renderOpts();
@@ -1383,7 +1392,7 @@ $('repHaz').onclick=()=>{if(addReport('hazard'))say(SP().reported(T[spokenLang()
 
 
 /* ====================== LIVE: traffic, satellite, shared reports, location share ====================== */
-const APP_VERSION='v1.8 · 04 Dec 2026 · build 11';
+const APP_VERSION='v1.9 · 04 Dec 2026 · build 12';
 $('verTag').textContent=APP_VERSION;
 async function forceUpdate(){try{const rs=await navigator.serviceWorker.getRegistrations();for(const x of rs)await x.unregister();const ks=await caches.keys();for(const k of ks)await caches.delete(k)}catch(e){}location.href=location.pathname+'?u='+Date.now()}
 const NTFY='https://ntfy.sh/';
@@ -1511,7 +1520,9 @@ const XCH=[
  {id:'office',ic:'🏢',l:['ഓഫീസ്','Office','العمل']},
  {id:'pray',ic:'🕌',l:['നമസ്കാരം','Prayer','الصلاة']},
  {id:'car',ic:'🅿️',l:['എൻ്റെ വണ്ടി','My car','سيارتي']},
- {id:'trips',ic:'🚗',l:['യാത്രകൾ','Trips','رحلاتي']}];
+ {id:'trips',ic:'🚗',l:['യാത്രകൾ','Trips','رحلاتي']},
+ {id:'fav',ic:'⭐',l:['ഇഷ്ടങ്ങൾ','Favourites','المفضلة']},
+ {id:'off',ic:'📴',l:['ഓഫ്‌ലൈൻ റൂട്ട്','Offline route','مسار دون اتصال']}];
 const getPl=k=>{try{return JSON.parse(LS.get('pl_'+k)||'null')}catch(e){return null}};
 async function savePl(k){
   const p=await getPos();if(!p){sayInfo(SP().noGps,'⚠️');return}
@@ -1531,6 +1542,8 @@ async function xChip(id,long){
   hideSuggest();
   if(id==='pray')return prayerFlow(true);
   if(id==='trips')return showTrips();
+  if(id==='fav')return showFavs();
+  if(id==='off')return offlineStart();
   const have=getPl(id);
   if(long||!have){await savePl(id);return}
   const my=++flow;goTo(have,[have],false,my);
@@ -1734,6 +1747,102 @@ async function nearDest(cat,pl){
   pn.innerHTML=`<h3>${CATS[cat].ic} ${U().cats[cat]} · ${esc(pl.name)}</h3>`+(list.length?list.map((x,i)=>`<div class="lr" data-i="${i}" style="cursor:pointer"><span>${CATS[cat].ic}</span><b>${esc(x.name)}<small>${fmtD(x.d)} · ${X(['വിവരങ്ങൾ കാണാൻ അമർത്തുക','tap for details','اضغط للتفاصيل'])}</small></b></div>`).join(''):`<div class="lr"><b>${U().noNear}</b></div>`)+`<div class="lr"><button class="lb" id="ndB">‹</button><b></b><button class="lb" id="ndX">✕</button></div>`;
   pn.querySelectorAll('.lr[data-i]').forEach(e=>e.onclick=()=>placeInfo(list[+e.dataset.i]));
   $('ndB').onclick=()=>placeInfo(pl);$('ndX').onclick=()=>{pn.style.display='none'};
+}
+
+
+/* ====================== v1.9: favourites, avoid tolls/highways, fuel planner, offline ====================== */
+const getFavs=()=>{try{return JSON.parse(LS.get('favs')||'[]')}catch(e){return[]}};
+const setFavs=a=>LS.set('favs',JSON.stringify(a.slice(0,50)));
+function saveFav(){
+  if(!dest)return;
+  const n=prompt(X(['ഈ സ്ഥലത്തിന് പേര് (ഉദാ: സുഹൃത്തിൻ്റെ വീട്)','Name for this place','اسم المكان']),dest.name);if(!n)return;
+  const a=getFavs().filter(f=>f.name.toLowerCase()!==n.toLowerCase());a.unshift({name:n.slice(0,40),lat:dest.lat,lon:dest.lon,sub:dest.sub||''});setFavs(a);
+  sayInfo('⭐ '+X(['സേവ് ചെയ്തു: ','Saved: ','تم الحفظ: '])+n,'⭐',3000);
+}
+function showFavs(){
+  const pn=$('livePanel'),a=getFavs();
+  pn.innerHTML=`<h3>⭐ ${X(['ഇഷ്ടപ്പെട്ട സ്ഥലങ്ങൾ','Favourite places','الأماكن المفضلة'])}</h3>`+(a.length?a.map((f,i)=>`<div class="lr"><span data-g="${i}" style="cursor:pointer">➤</span><b data-g="${i}" style="cursor:pointer">${esc(f.name)}<small>${esc((f.sub||'').split(',').slice(0,2).join(','))}</small></b><button class="lb" data-d="${i}">🗑️</button></div>`).join(''):`<div class="lr"><b>${X(['ഒന്നുമില്ല. ഒരു സ്ഥലം തിരഞ്ഞ ശേഷം ⭐ ബട്ടൺ അമർത്തി സേവ് ചെയ്യൂ. പിന്നീട് പേര് പറഞ്ഞാൽ മതി.','None yet. Search a place and tap ⭐ to save it; later just say its name.','لا يوجد'])}</b></div>`)+`<div class="lr"><b></b><button class="lb" id="fvX">✕</button></div>`;
+  pn.style.display='block';
+  pn.querySelectorAll('[data-g]').forEach(e=>e.onclick=()=>{pn.style.display='none';const f=getFavs()[+e.dataset.g];if(f){const my=++flow;goTo(f,[f],false,my)}});
+  pn.querySelectorAll('[data-d]').forEach(e=>e.onclick=()=>{const a2=getFavs();a2.splice(+e.dataset.d,1);setFavs(a2);showFavs()});
+  $('fvX').onclick=()=>{pn.style.display='none'};
+}
+function favFromText(t){
+  t=(t||'').toLowerCase();if(t.length>60)return null;
+  return getFavs().find(f=>{const n=f.name.toLowerCase();return t.includes(n)||(t.length>=3&&n.includes(t))})||null;
+}
+/* avoid tolls / highways (OSRM exclude; falls back gracefully if the free server refuses) */
+function cycleAvoid(){
+  const cur0=LS.get('avoid')||'',nx=cur0===''?'toll':cur0==='toll'?'motorway':'';
+  LS.set('avoid',nx);
+  const my=++flow;goTo(dest,candList.length?candList:[dest],false,my,true).then(()=>{
+    if(nx&&routes.avoidOk===false)sayInfo(X(['⚠️ ഈ സൗജന്യ റൂട്ട് സെർവർ '+(nx==='toll'?'ടോൾ':'ഹൈവേ')+' ഒഴിവാക്കൽ പിന്തുണയ്ക്കുന്നില്ല – സാധാരണ റൂട്ട് കാണിച്ചു','⚠️ Free routing server cannot avoid this – showing normal route','⚠️ غير مدعوم']),'⚠️',5000);
+  });
+}
+const avoidLbl=()=>{const a=LS.get('avoid')||'';return a==='toll'?X(['ടോൾ ഒഴിവാക്കി','No tolls','بدون رسوم']):a==='motorway'?X(['ഹൈവേ ഒഴിവാക്കി','No highways','بدون سريع']):X(['ടോൾ/ഹൈവേ','Avoid…','تجنب'])};
+/* fuel planner */
+function setFuel(){
+  const v=prompt(X(['ടാങ്കിൽ ഇപ്പോൾ ഏകദേശം എത്ര km ഓടാൻ ഇന്ധനമുണ്ട്? (ഉദാ: 350)','About how many km of fuel do you have now? (e.g. 350)','كم كم تقريباً يكفي الوقود؟']),LS.get('fuelKm')||'');
+  if(!v)return;const n=parseFloat(v);if(!(n>0))return;
+  LS.set('fuelKm',String(Math.round(n)));LS.set('fuelT',String(Date.now()));
+  sayInfo('⛽ '+X(['ഇന്ധന റേഞ്ച് സേവ് ചെയ്തു: ','Fuel range saved: ','تم الحفظ: '])+Math.round(n)+' km','⛽',3000);
+}
+function fuelInit(){
+  const km=parseFloat(LS.get('fuelKm')||''),t=+LS.get('fuelT')||0;
+  if(!nav||!(km>0)||Date.now()-t>36e5*12){if(nav)nav.fuel=null;return}
+  nav.fuel=km;
+  const tot=nav.route.dist/1000;
+  if(tot>km*0.85){
+    (async()=>{
+      const my=nav;
+      try{const list=await aheadPois(['fuel'],null,Math.max(10,km*0.85));if(nav!==my)return;
+        const tgt=km*0.7*1000;let best=null;(list||[]).forEach(x=>{if(!best||Math.abs(x.along-tgt)<Math.abs(best.along-tgt))best=x});
+        const txt=X(['ഈ യാത്രയ്ക്ക് ('+Math.round(tot)+' km) ഇപ്പോഴത്തെ ഇന്ധനം മതിയാകില്ല. ','This trip ('+Math.round(tot)+' km) is longer than your fuel range. ','الرحلة أطول من مدى الوقود. '])+(best?X(['വഴിയിൽ '+Math.round(best.along/1000)+' km കഴിഞ്ഞ് '+(best.name||'പമ്പ്')+' ഉണ്ട്, അവിടെ നിറയ്ക്കാം.','Fill up at '+(best.name||'a station')+' after '+Math.round(best.along/1000)+' km.','يوجد محطة بعد '+Math.round(best.along/1000)+' كم.']):X(['വഴിയിൽ പമ്പ് കണ്ടെത്താനായില്ല, ശ്രദ്ധിക്കുക.','No station found on the way, be careful.','لم أجد محطة.']));
+        speak(txt);sayInfo('⛽ '+txt,'⛽',7000);
+      }catch(e){}
+    })();
+  }
+}
+async function fuelTick(){
+  if(!nav||nav.fuel==null)return;
+  const left=nav.fuel-nav.s/1000;
+  const lvl=left<40?2:left<100?1:0;
+  if(lvl&&!(nav.fz>=lvl)&&!nav.fbusy){
+    nav.fz=lvl;nav.fbusy=true;const my=nav;
+    try{
+      const list=await aheadPois(['fuel'],null,Math.max(10,left-3));if(nav!==my)return;
+      const st=(list||[]).find(x=>x.along>800);
+      const txt=X(['ഇന്ധനം ഏകദേശം '+Math.round(left)+' km ഓടാൻ മാത്രം. ','Fuel for about '+Math.round(left)+' km only. ','الوقود يكفي '+Math.round(left)+' كم فقط. '])+(st?X(['മുന്നിൽ '+fmtD(st.along)+' അകലെ '+(st.name||'പമ്പ്')+' ഉണ്ട്.','A station '+(st.name?'('+st.name+') ':'')+'is '+fmtD(st.along)+' ahead.','محطة على بعد '+fmtD(st.along)+'.']):X(['മുന്നിൽ പമ്പ് കണ്ടില്ല, അടുത്ത അവസരത്തിൽ നിറയ്ക്കൂ.','No station ahead, refuel at the next chance.','لا توجد محطة أمامك.']));
+      speak(txt);sayInfo('⛽ '+txt,'⛽',7000);
+    }catch(e){}
+    my.fbusy=false;
+  }
+}
+/* offline: cached map tiles (service worker) + saved route */
+function tileXY(lat,lon,z){const n=2**z,x=Math.floor((lon+180)/360*n),lr=lat*Math.PI/180,y=Math.floor((1-Math.log(Math.tan(lr)+1/Math.cos(lr))/Math.PI)/2*n);return[x,y]}
+async function saveOffline(){
+  const rt=routes[selIdx];if(!rt||!dest)return;
+  const set=new Set();
+  [[10,1],[12,1],[14,0]].forEach(([z,rad_])=>{
+    let last=-1e9;
+    for(let i=0;i<rt.coords.length;i++){
+      if(rt.cum[i]-last<(z>=14?400:2500)&&i)continue;last=rt.cum[i];
+      const [x,y]=tileXY(rt.coords[i][0],rt.coords[i][1],z);
+      for(let dx=-rad_;dx<=rad_;dx++)for(let dy=-rad_;dy<=rad_;dy++)set.add(z+'/'+(x+dx)+'/'+(y+dy));
+    }
+  });
+  const urls=[...set].slice(0,320);
+  try{LS.set('offRoute',JSON.stringify({dest:{lat:dest.lat,lon:dest.lon,name:dest.name,sub:dest.sub||''},route:{coords:rt.coords,cum:rt.cum,dist:rt.dist,dur:rt.dur,steps:rt.steps,via:rt.via}}))}catch(e){sayInfo(X(['റൂട്ട് വലുതായതിനാൽ സേവ് ചെയ്യാനായില്ല','Route too large to save','المسار كبير']),'⚠️',4000);return}
+  let n=0;
+  sayInfo('📥 0/'+urls.length,'📥',0);
+  const worker=async()=>{while(urls.length){const u=urls.shift();try{await fetch('https://tile.openstreetmap.org/'+u+'.png',{mode:'no-cors'})}catch(e){}n++;if(n%20===0)sayInfo('📥 '+n+'/'+(n+urls.length),'📥',0);await new Promise(r=>setTimeout(r,60))}};
+  await Promise.all([worker(),worker(),worker()]);
+  sayInfo('📥 '+X(['ഓഫ്‌ലൈൻ സേവ് ചെയ്തു: ','Saved for offline: ','تم الحفظ: '])+dest.name,'📥',5000);
+}
+function offlineStart(){
+  let o=null;try{o=JSON.parse(LS.get('offRoute')||'null')}catch(e){}
+  if(!o){sayInfo(X(['ഓഫ്‌ലൈൻ റൂട്ട് ഒന്നും സേവ് ചെയ്തിട്ടില്ല','No offline route saved','لا يوجد مسار محفوظ']),'⚠️',3000);return}
+  dest=o.dest;routes=[o.route];routes.fastest=0;routes.shortest=0;selIdx=0;startNav(false);
 }
 
 /* ====================== search box & suggestions ====================== */
