@@ -41,6 +41,13 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 #say.show{display:flex}
 #say i{font-style:normal;font-size:20px}
 /* bottom sheet */
+#livePanel{display:none;position:absolute;z-index:1300;left:0;right:0;bottom:0;max-width:640px;margin:0 auto;background:var(--card);border-radius:22px 22px 0 0;box-shadow:0 -2px 18px rgba(0,0,0,.35);padding:14px 14px calc(16px + env(safe-area-inset-bottom));max-height:80vh;overflow:auto}
+#livePanel h3{margin:0 0 8px;font-size:17px}
+#livePanel .lr{display:flex;align-items:center;gap:10px;padding:11px 4px;border-top:1px solid rgba(128,128,128,.25);font-size:15px}
+#livePanel .lr b{flex:1;font-weight:500}#livePanel .lr small{display:block;color:var(--mut);font-size:12px;font-weight:400}
+#livePanel button.lb{padding:7px 14px;border-radius:16px;background:rgba(128,128,128,.2);font-size:14px}
+#livePanel button.lb.on{background:#188038;color:#fff}
+#liveBar{display:none;position:absolute;z-index:1250;top:calc(70px + env(safe-area-inset-top));left:12px;right:12px;max-width:560px;margin:0 auto;background:#d93025;color:#fff;border-radius:14px;padding:9px 12px;font-size:14px;box-shadow:var(--shadow)}
 #sheet{display:none;position:absolute;z-index:1100;left:0;right:0;bottom:0;max-width:640px;margin:0 auto;background:var(--card);border-radius:22px 22px 0 0;box-shadow:0 -2px 14px rgba(0,0,0,.3);padding:6px 14px calc(14px + env(safe-area-inset-bottom));max-height:58vh;overflow:auto}
 .grab{width:38px;height:4px;border-radius:2px;background:var(--line);margin:4px auto 10px}
 .dh{display:flex;gap:10px;align-items:flex-start;margin-bottom:8px}
@@ -121,11 +128,14 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 <div id="say"><i id="sayIc">🎤</i><span id="sayTx"></span></div>
 
 <div id="fabs">
+  <button class="fab" id="btnLive" aria-label="live">🔴</button>
   <button class="fab" id="btnLayer" aria-label="layers">🛰️</button>
   <button class="fab" id="btnLoc" aria-label="my location">◎</button>
   <button class="fab big" id="btnMic" aria-label="voice">🎤</button>
 </div>
 
+<div id="liveBar"></div>
+<div id="livePanel"></div>
 <div id="sheet"></div>
 
 <div id="spd"><div class="lim" id="lim"><span id="limV"></span></div><div class="sv"><b id="spdV">–</b><small>km/h</small></div></div>
@@ -1052,10 +1062,13 @@ async function loadCams(route){
 
 /* user reports (stored on this phone only) */
 const REPTTL={police:6*3600e3,camera:24*3600e3,hazard:3*3600e3};
-function getReports(){try{const a=JSON.parse(LS.get('reports')||'[]');const now=Date.now();return a.filter(r=>now-r.t<(REPTTL[r.type]||3600e3))}catch(e){return[]}}
+const REMOTE=[];
+function getReports(){try{const a=JSON.parse(LS.get('reports')||'[]').concat(REMOTE);const now=Date.now();return a.filter(r=>now-r.t<(REPTTL[r.type]||3600e3))}catch(e){return[]}}
 function addReport(type){
   if(!cur){say(SP().noGps);return false}
-  const a=getReports();a.push({type,lat:cur.lat,lon:cur.lon,t:Date.now()});LS.set('reports',JSON.stringify(a.slice(-200)));return true;
+  let a=[];try{a=JSON.parse(LS.get('reports')||'[]')}catch(e){}
+  const r={id:Math.random().toString(36).slice(2,10),type,lat:cur.lat,lon:cur.lon,t:Date.now()};a.push(r);LS.set('reports',JSON.stringify(a.slice(-200)));
+  try{liveBroadcast(r)}catch(e){}try{drawReports()}catch(e){}return true;
 }
 function reportsOnRoute(route){
   return getReports().filter(r=>distToLine([r.lat,r.lon],route.coords)<=45).map(r=>({type:'rep',rt:r.type,lat:r.lat,lon:r.lon,s:route.cum[nearestIdx(route,r.lat,r.lon,0,route.coords.length-1).i]}));
@@ -1323,6 +1336,121 @@ $('optCams').onclick=()=>{opts.cams=!opts.cams;LS.set('cams',opts.cams?'1':'0');
 $('optTips').onclick=()=>{opts.tips=!opts.tips;LS.set('tips',opts.tips?'1':'0');renderOpts()};
 $('repPolice').onclick=()=>{if(addReport('police'))say(SP().reported(T[spokenLang()].ui.rep.police))};
 $('repHaz').onclick=()=>{if(addReport('hazard'))say(SP().reported(T[spokenLang()].ui.rep.hazard))};
+
+
+/* ====================== LIVE: traffic, satellite, shared reports, location share ====================== */
+const NTFY='https://ntfy.sh/';
+const rnd=n=>{let o='';const c='abcdefghijkmnpqrstuvwxyz23456789';for(let i=0;i<n;i++)o+=c[Math.floor(Math.random()*c.length)];return o};
+const LIVE={traffic:LS.get('traffic')==='1',gibs:LS.get('gibs')==='1',comm:LS.get('comm')!=='0',tLayer:null,gLayer:null,es:new Map(),shareId:LS.get('shareId')||null,shareOn:false,shareT:null,viewES:null};
+const repLayer=L.layerGroup().addTo(map);
+function ymd(dOff){const d=new Date(Date.now()-dOff*864e5);return d.toISOString().slice(0,10)}
+function applyTraffic(){
+  if(LIVE.tLayer){map.removeLayer(LIVE.tLayer);LIVE.tLayer=null}
+  const k=LS.get('ttkey');
+  if(LIVE.traffic&&k){LIVE.tLayer=L.tileLayer('https://api.tomtom.com/traffic/map/4/tile/flow/relative/{z}/{x}/{y}.png?key='+encodeURIComponent(k),{maxZoom:18,opacity:.85,zIndex:5,attribution:'Traffic © TomTom'}).addTo(map)}
+}
+function applyGibs(){
+  if(LIVE.gLayer){map.removeLayer(LIVE.gLayer);LIVE.gLayer=null}
+  if(LIVE.gibs){LIVE.gLayer=L.tileLayer('https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_SNPP_CorrectedReflectance_TrueColor/default/'+ymd(1)+'/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg',{maxNativeZoom:9,maxZoom:19,opacity:.95,zIndex:3,attribution:'Imagery NASA GIBS / VIIRS'}).addTo(map)}
+}
+/* shared reports through ntfy.sh (free, no account); one public topic per 1x1 degree cell */
+const cellOf=(la,lo)=>Math.floor(la)+'_'+Math.floor(lo);
+function drawReports(){
+  repLayer.clearLayers();
+  getReports().forEach(r=>L.marker([r.lat,r.lon],{icon:pinIcon(r.type==='police'?'👮':r.type==='hazard'?'⚠️':'📷',true),interactive:false}).addTo(repLayer));
+}
+function onRemoteReport(r){
+  if(!r||typeof r.lat!=='number'||typeof r.lon!=='number'||!REPTTL[r.type])return;
+  if(REMOTE.some(x=>x.id===r.id))return;
+  try{if((JSON.parse(LS.get('reports')||'[]')).some(x=>x.id===r.id))return}catch(e){}
+  REMOTE.push({id:r.id,type:r.type,lat:r.lat,lon:r.lon,t:r.t,remote:true});if(REMOTE.length>300)REMOTE.shift();
+  drawReports();
+  if(nav&&nav.cams){
+    const rt=nav.route;if(distToLine([r.lat,r.lon],rt.coords)<=45){
+      const c={type:'rep',rt:r.type,lat:r.lat,lon:r.lon,s:rt.cum[nearestIdx(rt,r.lat,r.lon,0,rt.coords.length-1).i]};
+      if(c.s>nav.s){nav.cams.push(c);nav.cams.sort((a,b)=>a.s-b.s);nav.ci=0;L.marker([r.lat,r.lon],{icon:pinIcon(r.type==='police'?'👮':r.type==='hazard'?'⚠️':'📷',true),interactive:false}).addTo(camLayer)}
+    }
+  }
+}
+function subCell(cell){
+  if(LIVE.es.has(cell)||LIVE.es.size>=8||typeof EventSource==='undefined')return;
+  try{
+    const es=new EventSource(NTFY+'mwsrep-'+cell+'/sse?since=6h');
+    es.onmessage=e=>{try{const m=JSON.parse(e.data);if(m.event==='message')onRemoteReport(JSON.parse(m.message))}catch(x){}};
+    LIVE.es.set(cell,es);
+  }catch(e){}
+}
+function liveSubscribeAround(){
+  if(!LIVE.comm)return;
+  if(cur)subCell(cellOf(cur.lat,cur.lon));
+  if(dest)subCell(cellOf(dest.lat,dest.lon));
+  const rt=(nav&&nav.route)||routes[selIdx];
+  if(rt&&rt.coords){for(let i=0;i<rt.coords.length;i+=Math.max(1,Math.floor(rt.coords.length/12)))subCell(cellOf(rt.coords[i][0],rt.coords[i][1]))}
+}
+function liveStopSubs(){LIVE.es.forEach(e=>{try{e.close()}catch(x){}});LIVE.es.clear()}
+function liveBroadcast(r){
+  if(!LIVE.comm)return;
+  fetch(NTFY+'mwsrep-'+cellOf(r.lat,r.lon),{method:'POST',body:JSON.stringify({id:r.id,type:r.type,lat:+r.lat.toFixed(5),lon:+r.lon.toFixed(5),t:r.t})}).catch(()=>{});
+}
+setInterval(()=>{if(LIVE.comm)liveSubscribeAround()},30000);
+
+/* live location share */
+function shareLink(){return location.origin+location.pathname+'?live='+LIVE.shareId}
+function sharePost(){
+  if(!LIVE.shareOn||!cur)return;
+  fetch(NTFY+'mwsloc-'+LIVE.shareId,{method:'POST',body:JSON.stringify({lat:+cur.lat.toFixed(6),lon:+cur.lon.toFixed(6),t:Date.now(),n:LS.get('myname')||'',k:nav&&nav.kmh!=null?nav.kmh:null}),keepalive:true}).catch(()=>{});
+}
+function startShare(){
+  if(!LIVE.shareId){LIVE.shareId=rnd(14);LS.set('shareId',LIVE.shareId)}
+  if(!LS.get('myname')){const n=prompt('നിങ്ങളുടെ പേര് (ലിങ്ക് കാണുന്നവർക്ക് കാണിക്കും) / Your name');if(n)LS.set('myname',n.slice(0,24))}
+  LIVE.shareOn=true;
+  if(watchId==null){try{startWatch(true)}catch(e){}}
+  sharePost();clearInterval(LIVE.shareT);LIVE.shareT=setInterval(sharePost,12000);
+  const link=shareLink();
+  if(navigator.share){navigator.share({title:'Map with Shabee – Live location',text:'എൻ്റെ ലൈവ് ലൊക്കേഷൻ',url:link}).catch(()=>{})}
+  else if(navigator.clipboard){navigator.clipboard.writeText(link).catch(()=>{})}
+  renderLive();
+}
+function stopShare(){LIVE.shareOn=false;clearInterval(LIVE.shareT);renderLive()}
+/* viewer mode: ?live=ID */
+function startViewer(id){
+  const bar=$('liveBar');bar.style.display='block';bar.textContent='🔴 ലൈവ് ലൊക്കേഷൻ കണക്ട് ചെയ്യുന്നു…';
+  let mk=null,trail=L.polyline([],{color:'#d93025',weight:4,opacity:.8}).addTo(map),last=0,nm='';
+  const ic=L.divIcon({className:'',html:'<div class="pin" style="background:#d93025">📍</div>',iconSize:[34,34],iconAnchor:[17,34]});
+  const upd=()=>{if(!last)return;const sec=Math.round((Date.now()-last)/1000);bar.textContent='🔴 '+(nm||'ലൈവ്')+' · '+(sec<90?sec+' സെക്കൻഡ് മുമ്പ്':Math.round(sec/60)+' മിനിറ്റ് മുമ്പ് (ഓഫ്‌ലൈൻ ആകാം)')};
+  setInterval(upd,5000);
+  try{
+    const es=new EventSource(NTFY+'mwsloc-'+encodeURIComponent(id)+'/sse?since=15m');
+    es.onmessage=e=>{try{const m=JSON.parse(e.data);if(m.event!=='message')return;const d=JSON.parse(m.message);
+      if(typeof d.lat!=='number')return;last=d.t||Date.now();nm=d.n||nm;
+      const ll=[d.lat,d.lon];trail.addLatLng(ll);if(mk)mk.setLatLng(ll);else mk=L.marker(ll,{icon:ic}).addTo(map);
+      mk.bindTooltip((nm||'')+(d.k!=null?' · '+d.k+' km/h':''),{permanent:true,direction:'top',offset:[0,-34]});
+      map.setView(ll,Math.max(map.getZoom(),15));upd()}catch(x){}};
+  }catch(e){bar.textContent='ഈ ബ്രൗസറിൽ ലൈവ് കാണാൻ കഴിയില്ല'}
+}
+/* panel */
+function renderLive(){
+  const p=$('livePanel'),k=LS.get('ttkey');
+  p.innerHTML=`<h3>🔴 ലൈവ് മാപ്പ്</h3>
+  <div class="lr"><b>🚦 ലൈവ് ട്രാഫിക്<small>${k?'TomTom key സേവ് ചെയ്തിട്ടുണ്ട്':'സൗജന്യ TomTom key വേണം (ഒരു തവണ)'}</small></b><button class="lb ${LIVE.traffic&&k?'on':''}" id="lvTr">${LIVE.traffic&&k?'ON':'OFF'}</button></div>
+  <div class="lr"><b>🛰️ ലൈവ് സാറ്റലൈറ്റ്<small>NASA ഇന്നലത്തെ ചിത്രം (ദിവസവും പുതുക്കും, zoom കുറഞ്ഞ നിലയിൽ)</small></b><button class="lb ${LIVE.gibs?'on':''}" id="lvSat">${LIVE.gibs?'ON':'OFF'}</button></div>
+  <div class="lr"><b>👥 എല്ലാവരുടെയും റിപ്പോർട്ടുകൾ<small>പോലീസ്/ക്യാമറ/അപകടം മറ്റുള്ളവർ അയച്ചത് കിട്ടും, നിങ്ങളുടേതും പോകും</small></b><button class="lb ${LIVE.comm?'on':''}" id="lvCm">${LIVE.comm?'ON':'OFF'}</button></div>
+  <div class="lr"><b>📍 എൻ്റെ ലൈവ് ലൊക്കേഷൻ ഷെയർ<small>${LIVE.shareOn?shareLink():'ലിങ്ക് അയച്ചാൽ അവർക്ക് മാപ്പിൽ തത്സമയം കാണാം'}</small></b><button class="lb ${LIVE.shareOn?'on':''}" id="lvSh">${LIVE.shareOn?'STOP':'START'}</button></div>
+  ${LIVE.shareOn?'<div class="lr"><b>ലിങ്ക് വീണ്ടും അയക്കാം</b><button class="lb" id="lvCp">📋 പകർത്തുക</button></div>':''}
+  <div class="lr"><b style="color:var(--mut);font-size:12px;font-weight:400">⚠️ റിപ്പോർട്ടുകൾ പൊതുവായ സൗജന്യ സെർവർ വഴിയാണ്; ആർക്കും അയക്കാം, കൃത്യത ഉറപ്പില്ല. ലൊക്കേഷൻ ലിങ്ക് അറിയുന്നവർക്ക് മാത്രം കാണാം – ആവശ്യം കഴിഞ്ഞാൽ STOP ചെയ്യുക.</b><button class="lb" id="lvX">✕</button></div>`;
+  $('lvTr').onclick=()=>{
+    let key=LS.get('ttkey');
+    if(!LIVE.traffic&&!key){key=prompt('TomTom API key പേസ്റ്റ് ചെയ്യൂ (developer.tomtom.com → സൗജന്യ അക്കൗണ്ട് → Keys)');if(!key){return}LS.set('ttkey',key.trim())}
+    LIVE.traffic=!LIVE.traffic;LS.set('traffic',LIVE.traffic?'1':'0');applyTraffic();renderLive()};
+  $('lvSat').onclick=()=>{LIVE.gibs=!LIVE.gibs;LS.set('gibs',LIVE.gibs?'1':'0');applyGibs();renderLive()};
+  $('lvCm').onclick=()=>{LIVE.comm=!LIVE.comm;LS.set('comm',LIVE.comm?'1':'0');if(LIVE.comm)liveSubscribeAround();else liveStopSubs();renderLive()};
+  $('lvSh').onclick=()=>{LIVE.shareOn?stopShare():startShare()};
+  if($('lvCp'))$('lvCp').onclick=()=>{if(navigator.share)navigator.share({url:shareLink()}).catch(()=>{});else if(navigator.clipboard)navigator.clipboard.writeText(shareLink())};
+  $('lvX').onclick=()=>{p.style.display='none'};
+}
+$('btnLive').onclick=()=>{const p=$('livePanel');if(p.style.display==='block'){p.style.display='none'}else{renderLive();p.style.display='block'}};
+applyTraffic();applyGibs();drawReports();
+(function(){const q=new URLSearchParams(location.search).get('live');if(q&&/^[a-z0-9]{6,32}$/i.test(q))startViewer(q);else setTimeout(liveSubscribeAround,2500)})();
 
 /* ====================== search box & suggestions ====================== */
 let sgT=null,sgSeq=0;
